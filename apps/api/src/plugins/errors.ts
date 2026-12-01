@@ -1,0 +1,38 @@
+import type { FastifyError, FastifyInstance } from 'fastify';
+import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
+
+export interface ErrorBody {
+  error: { code: string; message: string };
+}
+
+const body = (code: string, message: string): ErrorBody => ({ error: { code, message } });
+
+export function errorsPlugin(app: FastifyInstance): void {
+  app.setNotFoundHandler((_req, reply) => {
+    reply.status(404).send(body('not_found', 'That page or action does not exist.'));
+  });
+
+  app.setErrorHandler((err: FastifyError, req, reply) => {
+    if (hasZodFastifySchemaValidationErrors(err)) {
+      const issues = err.validation.map(
+        (v) => `${v.instancePath.replace(/^\//, '') || 'request'}: ${v.message}`,
+      );
+      return reply
+        .status(400)
+        .send(
+          body(
+            'invalid_request',
+            `Some of the information sent was not valid (${issues.join('; ')}).`,
+          ),
+        );
+    }
+    const status = err.statusCode ?? 500;
+    if (status >= 400 && status < 500) {
+      return reply.status(status).send(body(err.code?.toLowerCase() ?? 'bad_request', err.message));
+    }
+    req.log.error({ err }, 'unhandled error');
+    return reply
+      .status(500)
+      .send(body('internal_error', 'Something went wrong on our side. Please try again.'));
+  });
+}
