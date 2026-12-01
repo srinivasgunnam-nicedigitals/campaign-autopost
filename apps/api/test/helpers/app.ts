@@ -33,7 +33,11 @@ export async function buildTestApp(overrides: Partial<AppDeps> = {}) {
       post: async () => ({}) as never,
       del: async () => {},
     },
-    storage: { putObject: async () => {}, presignGet: async () => 'http://localhost/x' },
+    storage: {
+      putObject: async () => {},
+      presignGet: async () => 'http://localhost/x',
+      deleteObject: async () => {},
+    },
     logger: false,
     ...overrides,
   });

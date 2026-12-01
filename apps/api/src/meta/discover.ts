@@ -1,0 +1,106 @@
+import type { GraphClient } from './graph.js';
+
+export type Platform = 'facebook' | 'instagram' | 'whatsapp';
+
+/**
+ * Something the system-user token can post to. `pageToken` is set for a Facebook Page and for
+ * the Instagram account linked to it: Instagram content publishing runs on that Page's token.
+ * It is a credential, so it must never leave the server.
+ */
+export interface Asset {
+  platform: Platform;
+  externalId: string;
+  displayName: string;
+  pageToken?: string;
+}
+
+interface Paged<T> {
+  data?: T[];
+  paging?: { cursors?: { after?: string }; next?: string };
+}
+
+interface PageRow {
+  id: string;
+  name: string;
+  access_token?: string;
+  instagram_business_account?: { id: string; username?: string };
+}
+
+interface PhoneRow {
+  id: string;
+  display_phone_number?: string;
+  verified_name?: string;
+}
+
+// A business with more than this many pages of anything is not a case Phase 1 serves;
+// the cap only stops a misbehaving cursor from looping forever.
+const MAX_PAGES = 20;
+
+async function all<T>(
+  graph: GraphClient,
+  path: string,
+  token: string,
+  query: Record<string, string> = {},
+): Promise<T[]> {
+  const out: T[] = [];
+  let after: string | undefined;
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const res = await graph.get<Paged<T>>(path, token, after ? { ...query, after } : query);
+    out.push(...(res?.data ?? []));
+    after = res?.paging?.next ? res.paging.cursors?.after : undefined;
+    if (!after) break;
+  }
+  return out;
+}
+
+export async function discoverAssets(
+  graph: GraphClient,
+  token: string,
+  businessId: string,
+): Promise<Asset[]> {
+  const assets: Asset[] = [];
+
+  const pages = await all<PageRow>(graph, 'me/accounts', token, {
+    fields: 'id,name,access_token,instagram_business_account{id,username}',
+  });
+  for (const p of pages) {
+    const pageToken = p.access_token;
+    assets.push({
+      platform: 'facebook',
+      externalId: p.id,
+      displayName: p.name,
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const ig = p.instagram_business_account;
+    if (ig) {
+      assets.push({
+        platform: 'instagram',
+        externalId: ig.id,
+        displayName: ig.username ?? p.name,
+        ...(pageToken ? { pageToken } : {}),
+      });
+    }
+  }
+
+  // A WABA can appear as both owned and client-shared; read its numbers once.
+  const wabaIds = new Set<string>();
+  for (const edge of ['owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts']) {
+    for (const w of await all<{ id: string }>(graph, `${businessId}/${edge}`, token)) {
+      wabaIds.add(w.id);
+    }
+  }
+  for (const wabaId of wabaIds) {
+    const phones = await all<PhoneRow>(graph, `${wabaId}/phone_numbers`, token, {
+      fields: 'id,display_phone_number,verified_name',
+    });
+    for (const ph of phones) {
+      const name = ph.verified_name ?? ph.id;
+      assets.push({
+        platform: 'whatsapp',
+        externalId: ph.id,
+        displayName: ph.display_phone_number ? `${name} (${ph.display_phone_number})` : name,
+      });
+    }
+  }
+  return assets;
+}

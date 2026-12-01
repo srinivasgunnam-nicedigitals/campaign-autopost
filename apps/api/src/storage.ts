@@ -1,4 +1,9 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Env } from './env.js';
 
@@ -6,6 +11,8 @@ export interface Storage {
   putObject(key: string, body: Buffer | Uint8Array, contentType: string): Promise<void>;
   /** URL signed against S3_PUBLIC_ENDPOINT so Meta can fetch it from outside. */
   presignGet(key: string, ttlSeconds: number): Promise<string>;
+  /** Idempotent: deleting a missing key succeeds. */
+  deleteObject(key: string): Promise<void>;
 }
 
 export function createStorage(
@@ -39,6 +46,9 @@ export function createStorage(
       return getSignedUrl(external, new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }), {
         expiresIn: ttlSeconds,
       });
+    },
+    async deleteObject(key) {
+      await internal.send(new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
     },
   };
 }
