@@ -29,8 +29,17 @@ export function errorsPlugin(app: FastifyInstance): void {
     const status = err.statusCode ?? 500;
     if (status >= 400 && status < 500) {
       // Fastify's own errors (codes FST_ERR_*) carry raw technical text; ours are plain English.
+      // Only a 400 is a request we could not read; other statuses keep a code that matches them.
       if (err.code?.startsWith('FST_')) {
-        return reply.status(status).send(body('bad_request', "We couldn't read that request."));
+        const codeByStatus: Record<number, string> = {
+          404: 'not_found',
+          413: 'payload_too_large',
+          415: 'unsupported_media_type',
+          429: 'rate_limited',
+        };
+        return reply
+          .status(status)
+          .send(body(codeByStatus[status] ?? 'bad_request', "We couldn't read that request."));
       }
       return reply.status(status).send(body(err.code?.toLowerCase() ?? 'bad_request', err.message));
     }

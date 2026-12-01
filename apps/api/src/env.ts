@@ -3,6 +3,7 @@ import { z } from 'zod';
 const nonEmpty = z.string().min(1);
 
 const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: nonEmpty,
   REDIS_URL: nonEmpty,
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),

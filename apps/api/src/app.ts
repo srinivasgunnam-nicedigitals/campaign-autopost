@@ -1,5 +1,9 @@
+import cookie from '@fastify/cookie';
+import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { guardPlugin } from './auth/guard.js';
+import { authRoutes } from './auth/routes.js';
 import type { AppDeps } from './deps.js';
 import { dbPlugin } from './plugins/db.js';
 import { errorsPlugin } from './plugins/errors.js';
@@ -42,6 +46,19 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   errorsPlugin(app);
   dbPlugin(app, deps.db);
 
+  await app.register(cookie);
+  // In-memory store is fine for one API process (Phase 1); only routes that opt in are limited.
+  await app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: () =>
+      Object.assign(new Error('Too many attempts. Try again in a few minutes.'), {
+        statusCode: 429,
+        code: 'RATE_LIMITED',
+      }),
+  });
+  guardPlugin(app);
+
   await app.register(healthRoutes, { prefix: '/api' });
+  await app.register(authRoutes, { prefix: '/api' });
   return app;
 }

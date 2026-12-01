@@ -74,4 +74,18 @@ describe('log redaction', () => {
     }
     expect(out).toContain('[Redacted]');
   });
+
+  it('does not relabel a non-400 Fastify error as bad_request', async () => {
+    const a = await app();
+    a.get('/api/big', async () => {
+      throw Object.assign(new Error('too big'), {
+        statusCode: 413,
+        code: 'FST_ERR_CTP_BODY_TOO_LARGE',
+      });
+    });
+    const res = await a.inject({ method: 'GET', url: '/api/big' });
+    expect(res.statusCode).toBe(413);
+    expect(res.json().error.code).toBe('payload_too_large');
+    await a.close();
+  });
 });
