@@ -3,7 +3,13 @@ import { LoginBody, type Me } from '@cap/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { hashPassword, verifyPassword } from './password.js';
-import { createSession, deleteSession, SESSION_COOKIE, type SessionUser } from './sessions.js';
+import {
+  createSession,
+  deleteSession,
+  SESSION_COOKIE,
+  type SessionUser,
+  sessionCookieOptions,
+} from './sessions.js';
 
 const WRONG = 'Email or password is wrong';
 
@@ -13,8 +19,7 @@ const dummyHash = hashPassword('not-a-real-password');
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const now = () => (app.deps.now ?? (() => new Date()))();
-  const secure = app.deps.env.NODE_ENV === 'production';
-  const cookieOpts = { httpOnly: true, secure, sameSite: 'lax' as const, path: '/' };
+  const cookieOpts = sessionCookieOptions(app.deps.env.NODE_ENV === 'production');
 
   const unauthorized = (reply: FastifyReply) =>
     reply.status(401).send({ error: { code: 'invalid_credentials', message: WRONG } });
@@ -48,10 +53,27 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     };
   }
 
+  // A separate limiter instance: the plugin runs only one route-level limit per request.
+  const ipLimit = app.createRateLimit({
+    max: 50,
+    timeWindow: 15 * 60 * 1000,
+    keyGenerator: (req: { ip: string }) => `ip|${req.ip}`,
+  });
+  const tooMany = () =>
+    Object.assign(new Error('Too many attempts. Try again in a few minutes.'), {
+      statusCode: 429,
+      code: 'RATE_LIMITED',
+    });
+
   r.post(
     '/auth/login',
     {
       schema: { body: LoginBody },
+      // Looser per-IP cap across all emails, on top of the per-IP + email limit below.
+      preHandler: async (req) => {
+        const result = await ipLimit(req);
+        if (!result.isAllowed && result.isExceeded) throw tooMany();
+      },
       config: {
         rateLimit: {
           max: 10,

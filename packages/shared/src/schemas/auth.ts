@@ -7,7 +7,7 @@ const Email = z.string().trim().toLowerCase().pipe(z.email());
 
 export const LoginBody = z.object({
   email: Email,
-  password: z.string().min(1),
+  password: z.string().min(1).max(256, 'That password is too long (256 characters at most).'),
 });
 export type LoginBody = z.infer<typeof LoginBody>;
 

@@ -16,7 +16,11 @@ declare module 'fastify' {
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  // 0 hops (dev, tests) trusts no proxy header; behind Caddy the env sets 1.
+  const hops = deps.env.TRUST_PROXY_HOPS;
+  const trustProxy = hops > 0 ? (_addr: string, hop: number) => hop < hops : false;
   const app = Fastify({
+    trustProxy,
     logger:
       deps.logger === false
         ? false

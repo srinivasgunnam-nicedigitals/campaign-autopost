@@ -25,3 +25,18 @@ describe('AcceptInviteBody', () => {
     expect(AcceptInviteBody.safeParse({ name: 'Ana', password: '1234567890' }).success).toBe(true);
   });
 });
+
+describe('password length cap', () => {
+  it('rejects a login password over 256 characters', () => {
+    const r = LoginBody.safeParse({ email: 'a@example.com', password: 'x'.repeat(257) });
+    expect(r.success).toBe(false);
+    expect(LoginBody.safeParse({ email: 'a@example.com', password: 'x'.repeat(256) }).success).toBe(
+      true,
+    );
+  });
+  it('rejects an invite password over 256 characters', () => {
+    expect(AcceptInviteBody.safeParse({ name: 'Ana', password: 'x'.repeat(257) }).success).toBe(
+      false,
+    );
+  });
+});

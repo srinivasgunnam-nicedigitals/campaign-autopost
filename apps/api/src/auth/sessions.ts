@@ -37,7 +37,7 @@ export async function resolveSession(
   db: Db,
   token: string,
   now: Date = new Date(),
-): Promise<{ user: SessionUser; expiresAt: Date } | null> {
+): Promise<{ user: SessionUser; expiresAt: Date; refreshed: boolean } | null> {
   const [row] = await db
     .select({
       sessionId: schema.sessions.id,
@@ -59,8 +59,10 @@ export async function resolveSession(
   }
   if (row.disabledAt) return null;
   let expiresAt = row.expiresAt;
+  let refreshed = false;
   if (now.getTime() - row.lastSeenAt.getTime() >= REFRESH_AFTER_MS) {
     expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
+    refreshed = true;
     await db
       .update(schema.sessions)
       .set({ lastSeenAt: now, expiresAt })
@@ -69,5 +71,11 @@ export async function resolveSession(
   return {
     user: { id: row.id, email: row.email, name: row.name, isOwner: row.isOwner },
     expiresAt,
+    refreshed,
   };
+}
+
+/** One definition of the cookie attributes, shared by login, sliding refresh and logout. */
+export function sessionCookieOptions(secure: boolean) {
+  return { httpOnly: true, secure, sameSite: 'lax' as const, path: '/' };
 }

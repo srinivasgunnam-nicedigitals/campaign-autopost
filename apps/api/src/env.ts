@@ -4,6 +4,8 @@ const nonEmpty = z.string().min(1);
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Reverse-proxy hops to trust for the client IP; 0 trusts none.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   DATABASE_URL: nonEmpty,
   REDIS_URL: nonEmpty,
   SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),

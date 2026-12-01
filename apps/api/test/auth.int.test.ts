@@ -4,6 +4,11 @@ import { hashPassword } from '../src/auth/password.js';
 import { loadEnv } from '../src/env.js';
 import { buildTestApp, testEnvSource } from './helpers/app.js';
 
+function must<T>(v: T | undefined | null): T {
+  if (v === undefined || v === null) throw new Error('expected a value');
+  return v;
+}
+
 let clock = new Date('2026-12-01T10:00:00Z');
 let t: Awaited<ReturnType<typeof buildTestApp>>;
 let userId: string;
@@ -19,7 +24,7 @@ beforeAll(async () => {
       passwordHash: await hashPassword('correct horse'),
     })
     .returning();
-  userId = u!.id;
+  userId = must(u).id;
   await t.db.insert(schema.users).values({
     email: 'gone@example.com',
     passwordHash: await hashPassword('correct horse'),
@@ -33,7 +38,7 @@ beforeAll(async () => {
       isOwner: true,
     })
     .returning();
-  ownerId = o!.id;
+  ownerId = must(o).id;
   const [w1, w2, w3] = await t.db
     .insert(schema.workspaces)
     .values([
@@ -43,9 +48,9 @@ beforeAll(async () => {
     ])
     .returning();
   await t.db.insert(schema.workspaceMembers).values([
-    { workspaceId: w1!.id, userId, role: 'creator' },
-    { workspaceId: w3!.id, userId, role: 'admin' },
-    { workspaceId: w2!.id, userId: ownerId, role: 'approver' },
+    { workspaceId: must(w1).id, userId, role: 'creator' },
+    { workspaceId: must(w3).id, userId, role: 'admin' },
+    { workspaceId: must(w2).id, userId: ownerId, role: 'approver' },
   ]);
 });
 afterAll(async () => {
@@ -72,7 +77,7 @@ describe('auth', () => {
   it('logs in, sets an httpOnly sid cookie and /api/me returns the user', async () => {
     const res = await login('maya@example.com', 'correct horse');
     expect(res.statusCode).toBe(200);
-    const cookie = res.cookies.find((c) => c.name === 'sid')!;
+    const cookie = must(res.cookies.find((c) => c.name === 'sid'));
     expect(cookie.httpOnly).toBe(true);
     expect(cookie.sameSite).toBe('Lax');
     expect(cookie.path).toBe('/');
@@ -107,8 +112,8 @@ describe('auth', () => {
     const m = await me(sidOf(res));
     const ws = m.json().workspaces as Array<{ slug: string; role: string | null }>;
     expect(ws.map((w) => w.slug).sort()).toEqual(['alpha', 'beta']);
-    expect(ws.find((w) => w.slug === 'alpha')!.role).toBeNull();
-    expect(ws.find((w) => w.slug === 'beta')!.role).toBe('approver');
+    expect(must(ws.find((w) => w.slug === 'alpha')).role).toBeNull();
+    expect(must(ws.find((w) => w.slug === 'beta')).role).toBe('approver');
   });
 
   it('rejects a wrong password and an unknown email with the same message', async () => {
@@ -155,16 +160,21 @@ describe('auth', () => {
     const sid = sidOf(await login('maya@example.com', 'correct horse'));
     const read = async () => {
       const rows = await t.db.select().from(schema.sessions);
-      return rows
-        .filter((r) => r.userId === userId)
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]!;
+      return must(
+        rows
+          .filter((r) => r.userId === userId)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0],
+      );
     };
     const first = (await read()).expiresAt;
     clock = new Date(saved.getTime() + 10 * 60 * 1000);
     await me(sid);
     expect((await read()).expiresAt.getTime()).toBe(first.getTime());
     clock = new Date(saved.getTime() + 2 * 3600 * 1000);
-    await me(sid);
+    const refreshed = await me(sid);
+    const reissued = refreshed.cookies.find((c) => c.name === 'sid');
+    expect(reissued?.value).toBe(sid);
+    expect(reissued?.expires?.getTime()).toBe(clock.getTime() + 30 * 24 * 3600 * 1000);
     expect((await read()).expiresAt.getTime()).toBeGreaterThan(first.getTime());
     clock = saved;
   });
@@ -181,6 +191,38 @@ describe('auth', () => {
     });
     // another email from the same IP is a separate bucket
     expect((await login('owner@example.com', 'owner pass', ip)).statusCode).toBe(200);
+  });
+
+  it('caps all failed attempts from one IP at 50 per window, across emails', async () => {
+    const ip = nextIp();
+    for (let i = 0; i < 50; i++) {
+      expect((await login(`user${i}@example.com`, 'x', ip)).statusCode).toBe(401);
+    }
+    const res = await login('user51@example.com', 'x', ip);
+    expect(res.statusCode).toBe(429);
+    expect(res.json().error.code).toBe('rate_limited');
+  });
+
+  it('buckets by X-Forwarded-For when TRUST_PROXY_HOPS=1', async () => {
+    const proxied = await buildTestApp({
+      now: () => clock,
+      env: loadEnv({ ...testEnvSource, TRUST_PROXY_HOPS: '1' }),
+    });
+    try {
+      const attempt = (xff: string) =>
+        proxied.app.inject({
+          method: 'POST',
+          url: '/api/auth/login',
+          payload: { email: 'maya@example.com', password: 'x' },
+          remoteAddress: '127.0.0.1',
+          headers: { 'x-forwarded-for': xff },
+        });
+      for (let i = 0; i < 10; i++) expect((await attempt('203.0.113.1')).statusCode).toBe(401);
+      expect((await attempt('203.0.113.1')).statusCode).toBe(429);
+      expect((await attempt('203.0.113.2')).statusCode).toBe(401);
+    } finally {
+      await proxied.teardown();
+    }
   });
 
   it('marks the cookie Secure in production', async () => {
