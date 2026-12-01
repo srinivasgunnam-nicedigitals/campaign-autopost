@@ -6,6 +6,7 @@ import { guardPlugin } from './auth/guard.js';
 import { authRoutes } from './auth/routes.js';
 import type { AppDeps } from './deps.js';
 import { inviteRoutes } from './invites/routes.js';
+import { reqSerializer } from './log-redact.js';
 import { dbPlugin } from './plugins/db.js';
 import { errorsPlugin } from './plugins/errors.js';
 import { healthRoutes } from './routes/health.js';
@@ -43,6 +44,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
               '*.secret',
             ],
             stream: deps.logStream,
+            // The default req log line carries the URL, which for invite links is a credential.
+            serializers: { req: reqSerializer },
           },
   });
   app.setValidatorCompiler(validatorCompiler);

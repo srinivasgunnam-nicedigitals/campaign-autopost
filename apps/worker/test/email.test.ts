@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handleEmailJob } from '../src/email.js';
+import { describeFailure, handleEmailJob } from '../src/email.js';
 
 const link = 'http://localhost:3000/invite/abc123';
 const mk = () => {
@@ -73,5 +73,24 @@ describe('handleEmailJob', () => {
     expect(lines.join('')).not.toContain('abc123');
     expect(lines.join('')).toContain('b.com');
     expect(lines.join('')).not.toContain('a@b.com');
+  });
+});
+
+describe('describeFailure', () => {
+  it('reports job id, domain and error name/code but never the message', () => {
+    const err = Object.assign(new Error('550 rejected a@b.com: http://x/invite/abc123'), {
+      code: 'EENVELOPE',
+    });
+    const out = describeFailure(
+      {
+        id: '9',
+        attemptsMade: 2,
+        data: { kind: 'invite', to: 'a@b.com', inviterName: 'S', workspaceName: null, link },
+      },
+      err,
+    );
+    expect(out).toMatchObject({ jobId: '9', domain: 'b.com', errorCode: 'EENVELOPE' });
+    expect(JSON.stringify(out)).not.toContain('a@b.com');
+    expect(JSON.stringify(out)).not.toContain('abc123');
   });
 });

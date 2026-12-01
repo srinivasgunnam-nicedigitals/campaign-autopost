@@ -40,59 +40,73 @@ export async function createInvite(
   const { actorId, workspace, role, email, now } = input;
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(now.getTime() + INVITE_TTL_MS);
-  await db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(schema.users).where(emailMatch(email));
-    if (existing) {
-      if (workspace === null) {
-        if (existing.isOwner) throw new AlreadyMemberError('That person is already an Owner');
-      } else {
-        const [member] = await tx
-          .select({ id: schema.workspaceMembers.userId })
-          .from(schema.workspaceMembers)
-          .where(
-            and(
-              eq(schema.workspaceMembers.workspaceId, workspace.id),
-              eq(schema.workspaceMembers.userId, existing.id),
-            ),
-          );
-        if (member) throw new AlreadyMemberError("Already on this brand's team");
-      }
+  // Two simultaneous re-invites both revoke the same old row and then race to insert; the
+  // partial unique index lets one win. The loser retries, revoking the winner's row, so
+  // exactly one token stays live.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await insertInvite();
+      return { token, expiresAt };
+    } catch (err) {
+      if (attempt >= 3 || constraintOf(err) !== OPEN_INVITE_INDEX) throw err;
     }
-    // One pending invite per (email, brand): the older link stops working.
-    await tx
-      .update(schema.invites)
-      .set({ expiresAt: now })
-      .where(
-        and(
-          eq(schema.invites.email, email),
-          workspace
-            ? eq(schema.invites.workspaceId, workspace.id)
-            : isNull(schema.invites.workspaceId),
-          isNull(schema.invites.acceptedAt),
-          gt(schema.invites.expiresAt, now),
-        ),
-      );
-    const [row] = await tx
-      .insert(schema.invites)
-      .values({
-        email,
+  }
+  function insertInvite() {
+    return db.transaction(async (tx) => {
+      const [existing] = await tx.select().from(schema.users).where(emailMatch(email));
+      if (existing) {
+        if (workspace === null) {
+          if (existing.isOwner) throw new AlreadyMemberError('That person is already an Owner');
+        } else {
+          const [member] = await tx
+            .select({ id: schema.workspaceMembers.userId })
+            .from(schema.workspaceMembers)
+            .where(
+              and(
+                eq(schema.workspaceMembers.workspaceId, workspace.id),
+                eq(schema.workspaceMembers.userId, existing.id),
+              ),
+            );
+          if (member) throw new AlreadyMemberError("Already on this brand's team");
+        }
+      }
+      // One open invite per (email, brand): the older link stops working. Revoked rows leave
+      // the partial unique index, so the insert below cannot collide with them.
+      await tx
+        .update(schema.invites)
+        .set({ revokedAt: now })
+        .where(
+          and(
+            eq(schema.invites.email, email),
+            workspace
+              ? eq(schema.invites.workspaceId, workspace.id)
+              : isNull(schema.invites.workspaceId),
+            isNull(schema.invites.acceptedAt),
+            isNull(schema.invites.revokedAt),
+          ),
+        );
+      const [row] = await tx
+        .insert(schema.invites)
+        .values({
+          email,
+          workspaceId: workspace?.id ?? null,
+          role,
+          tokenHash: hashInviteToken(token),
+          invitedBy: actorId,
+          expiresAt,
+        })
+        .returning({ id: schema.invites.id });
+      if (!row) throw new Error('invite insert returned no row');
+      await audit(tx, {
+        actorId,
         workspaceId: workspace?.id ?? null,
-        role,
-        tokenHash: hashInviteToken(token),
-        invitedBy: actorId,
-        expiresAt,
-      })
-      .returning({ id: schema.invites.id });
-    await audit(tx, {
-      actorId,
-      workspaceId: workspace?.id ?? null,
-      action: 'invite.create',
-      targetType: 'invite',
-      targetId: String(row?.id),
-      detail: { email, role },
+        action: 'invite.create',
+        targetType: 'invite',
+        targetId: row.id,
+        detail: { email, role },
+      });
     });
-  });
-  return { token, expiresAt };
+  }
 }
 
 /** What the invite page shows; null when the token is unknown, used or expired. */
@@ -109,6 +123,7 @@ export async function previewInvite(db: Db, token: string, now: Date) {
       and(
         eq(schema.invites.tokenHash, hashInviteToken(token)),
         isNull(schema.invites.acceptedAt),
+        isNull(schema.invites.revokedAt),
         gt(schema.invites.expiresAt, now),
       ),
     );
@@ -132,10 +147,19 @@ export interface AcceptResult {
   workspaceSlug: string | null;
 }
 
-const isUniqueViolation = (err: unknown): boolean => {
-  const e = err as { code?: string; cause?: { code?: string } };
-  return e?.code === '23505' || e?.cause?.code === '23505';
-};
+const OPEN_INVITE_INDEX = 'invites_one_open_per_email_workspace';
+const USER_EMAIL_INDEX = 'users_email_lower_unique';
+
+/** The violated constraint's name when err is a Postgres unique violation (possibly wrapped). */
+function constraintOf(err: unknown): string | null {
+  const e = err as {
+    code?: string;
+    constraint_name?: string;
+    cause?: { code?: string; constraint_name?: string };
+  };
+  const pg = e?.code === '23505' ? e : e?.cause?.code === '23505' ? e.cause : null;
+  return pg?.constraint_name ?? null;
+}
 
 /**
  * Claims the invite and applies it in one transaction. The claim UPDATE is what makes a
@@ -158,6 +182,7 @@ export async function acceptInvite(
           and(
             eq(schema.invites.tokenHash, hashInviteToken(token)),
             isNull(schema.invites.acceptedAt),
+            isNull(schema.invites.revokedAt),
             gt(schema.invites.expiresAt, now),
           ),
         )
@@ -205,7 +230,8 @@ export async function acceptInvite(
           .insert(schema.users)
           .values({ email: invite.email, name, passwordHash, isOwner: isOwnerInvite })
           .returning({ id: schema.users.id });
-        userId = String(created?.id);
+        if (!created) throw new Error('user insert returned no row');
+        userId = created.id;
         isOwner = isOwnerInvite;
       }
       if (!isOwnerInvite) {
@@ -226,8 +252,13 @@ export async function acceptInvite(
       return { userId, email: invite.email, isNewUser: !existing, isOwner, workspaceSlug };
     });
   } catch (err) {
+    const violated = constraintOf(err);
+    // A concurrent grant of the same membership (e.g. a second invite to the same brand).
+    if (violated && violated !== USER_EMAIL_INDEX) {
+      throw new AlreadyMemberError("Already on this brand's team");
+    }
     // An account appeared under this email after our lookup: same rule as any existing account.
-    if (isUniqueViolation(err)) {
+    if (violated === USER_EMAIL_INDEX) {
       const [invite] = await db
         .select({ email: schema.invites.email })
         .from(schema.invites)

@@ -127,18 +127,42 @@ export async function inviteRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  r.get('/invites/:token', { schema: { params: TokenParams } }, async (req, reply) => {
-    const found = await previewInvite(app.db, req.params.token, now());
-    if (!found) return expired(reply);
-    return { email: found.email, workspaceName: found.workspaceName, role: found.role };
-  });
+  r.get(
+    '/invites/:token',
+    {
+      schema: { params: TokenParams },
+      config: {
+        rateLimit: {
+          max: 20,
+          timeWindow: '15 minutes',
+          keyGenerator: (req: { ip: string }) => `invite|${req.ip}`,
+        },
+      },
+    },
+    async (req, reply) => {
+      const found = await previewInvite(app.db, req.params.token, now());
+      if (!found) return expired(reply);
+      return { email: found.email, workspaceName: found.workspaceName, role: found.role };
+    },
+  );
 
   r.post(
     '/invites/:token/accept',
-    { schema: { params: TokenParams, body: AcceptBody } },
+    {
+      schema: { params: TokenParams, body: AcceptBody },
+      config: {
+        rateLimit: {
+          max: 20,
+          timeWindow: '15 minutes',
+          keyGenerator: (req: { ip: string }) => `invite|${req.ip}`,
+        },
+      },
+    },
     async (req, reply) => {
       const sessionToken = req.cookies[SESSION_COOKIE];
       const session = sessionToken ? await resolveSession(app.db, sessionToken, now()) : null;
+      // Argon2 is expensive and this route is anonymous: confirm the link is live first.
+      if (!(await previewInvite(app.db, req.params.token, now()))) return expired(reply);
       const { name, password } = req.body ?? {};
       const passwordHash = password ? await hashPassword(password) : undefined;
       try {

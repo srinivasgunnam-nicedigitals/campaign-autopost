@@ -8,6 +8,13 @@
       "when": 1796121935115,
       "tag": "0000_strong_bishop",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796123716530,
+      "tag": "0001_burly_madripoor",
+      "breakpoints": true
     }
   ]
 }

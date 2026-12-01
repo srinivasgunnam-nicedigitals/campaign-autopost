@@ -143,6 +143,20 @@ describe('creating invites', () => {
     expect((await anon('GET', `/api/invites/${second}`)).statusCode).toBe(200);
   });
 
+  it('two concurrent re-invites leave exactly one live token', async () => {
+    jobs.length = 0;
+    const body = { email: 'conc@example.com', role: 'creator' };
+    const res = await Promise.all([
+      call('admin1', 'POST', '/api/workspaces/alpha/invites', body),
+      call('admin1', 'POST', '/api/workspaces/alpha/invites', body),
+    ]);
+    expect(res.map((r) => r.statusCode)).toEqual([201, 201]);
+    expect(jobs).toHaveLength(2);
+    const live = [];
+    for (const j of jobs) live.push((await anon('GET', `/api/invites/${tokenOf(j)}`)).statusCode);
+    expect(live.sort()).toEqual([200, 410]);
+  });
+
   it('only the Owner can create an Owner invite', async () => {
     jobs.length = 0;
     expect(
@@ -267,5 +281,78 @@ describe('looking up and accepting', () => {
     expect(res.statusCode).toBe(200);
     const [u] = await usersWith('boss@example.com');
     expect(u?.isOwner).toBe(true);
+  });
+});
+
+describe('abuse limits', () => {
+  it('rate-limits lookups and accepts per IP: the 21st is 429', async () => {
+    for (const [method, suffix] of [
+      ['GET', ''],
+      ['POST', '/accept'],
+    ] as const) {
+      const codes: number[] = [];
+      for (let i = 0; i < 21; i++) {
+        const res = await t.app.inject({
+          method,
+          url: `/api/invites/nope${suffix}`,
+          payload: method === 'POST' ? {} : undefined,
+          remoteAddress: '10.9.9.9',
+        });
+        codes.push(res.statusCode);
+        if (i === 20) expect(res.json().error.code).toBe('rate_limited');
+      }
+      expect(codes.slice(0, 20).every((c) => c === 410)).toBe(true);
+      expect(codes[20]).toBe(429);
+    }
+  });
+});
+
+describe('logging', () => {
+  it('never writes an invite token to the logs', async () => {
+    const lines: string[] = [];
+    const sent: EmailJob[] = [];
+    const lt = await buildTestApp({
+      logger: true,
+      logStream: { write: (c) => void lines.push(c) },
+      queue: { enqueue: async (j) => void sent.push(j) },
+    });
+    try {
+      const [o] = await lt.db
+        .insert(schema.users)
+        .values({
+          email: 'logowner@example.com',
+          name: 'L',
+          passwordHash: await hashPassword('pw-pw-pw-pw'),
+          isOwner: true,
+        })
+        .returning();
+      const login = await lt.app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email: 'logowner@example.com', password: 'pw-pw-pw-pw' },
+      });
+      const sid = must(login.cookies.find((c) => c.name === 'sid')).value;
+      await lt.app.inject({
+        method: 'POST',
+        url: '/api/invites/owner',
+        payload: { email: 'logged@example.com' },
+        cookies: { sid },
+      });
+      const token = tokenOf(must(sent[0]));
+      await lt.app.inject({ method: 'GET', url: `/api/invites/${token}?x=1` });
+      // Short password: validation error log path as well as the normal request log.
+      await lt.app.inject({
+        method: 'POST',
+        url: `/api/invites/${token}/accept`,
+        payload: { name: 'N', password: 'short' },
+      });
+      await lt.app.inject({ method: 'GET', url: `/api/invites/${token}/missing-route` });
+      expect(must(o).id).toBeTruthy();
+      const out = lines.join('');
+      expect(out).toContain('/api/invites/');
+      expect(out).not.toContain(token);
+    } finally {
+      await lt.teardown();
+    }
   });
 });

@@ -10,6 +10,21 @@ export interface JobLike {
   data: EmailJob;
 }
 
+/** Safe fields for a failed job: SMTP error text quotes the address, so it is never included. */
+export function describeFailure(
+  job: { id?: string; attemptsMade?: number; data: EmailJob } | undefined,
+  err: Error,
+): Record<string, unknown> {
+  return {
+    msg: 'email failed',
+    jobId: job?.id,
+    attempt: job?.attemptsMade,
+    domain: job?.data.to.split('@')[1],
+    errorName: err.name,
+    errorCode: (err as { code?: string }).code,
+  };
+}
+
 export interface JobLogger {
   info(obj: Record<string, unknown>): void;
 }
