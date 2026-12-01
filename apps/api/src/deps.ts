@@ -1,4 +1,5 @@
 import type { Db } from '@cap/db';
+import type { recordAudit } from './audit.js';
 import type { Env } from './env.js';
 
 // Placeholders: later tasks fill these in and refine them in place.
@@ -19,6 +20,8 @@ export interface AppDeps {
   graph: GraphClient;
   storage: Storage;
   now?: () => Date;
+  /** Audit writer; tests inject a failing one to prove a mutation rolls back with its audit row. */
+  audit?: typeof recordAudit;
   /** Set false to silence logging (tests). */
   logger?: boolean;
   /** Where logs are written (tests capture them); defaults to stdout. */

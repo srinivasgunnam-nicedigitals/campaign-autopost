@@ -8,6 +8,7 @@ import type { AppDeps } from './deps.js';
 import { dbPlugin } from './plugins/db.js';
 import { errorsPlugin } from './plugins/errors.js';
 import { healthRoutes } from './routes/health.js';
+import { workspaceRoutes } from './workspaces/routes.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -64,5 +65,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   await app.register(healthRoutes, { prefix: '/api' });
   await app.register(authRoutes, { prefix: '/api' });
+  await app.register(workspaceRoutes, { prefix: '/api' });
   return app;
 }

@@ -17,6 +17,8 @@ declare module 'fastify' {
 
 export function guardPlugin(app: FastifyInstance): void {
   app.decorateRequest('user', null);
+  app.decorateRequest('workspace', null);
+  app.decorateRequest('role', null);
   app.decorate('requireUser', async (req: FastifyRequest, reply: FastifyReply) => {
     const token = req.cookies[SESSION_COOKIE];
     const session = token
