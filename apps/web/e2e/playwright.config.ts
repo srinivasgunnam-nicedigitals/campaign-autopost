@@ -1,9 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Does not start servers: run the API (`pnpm --filter @cap/api dev`) and the web app
-// (`pnpm --filter @cap/web dev`) against the docker dev stack first.
+// Needs the docker dev stack and the web app (`pnpm --filter @cap/web dev`). The API is started by
+// global-setup.ts, wired to a Meta Graph stub, so do not run your own on the same port.
 export default defineConfig({
   testDir: '.',
+  globalSetup: './global-setup.ts',
   testMatch: '*.spec.ts',
   fullyParallel: false,
   workers: 1,

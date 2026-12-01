@@ -10,8 +10,11 @@ import { Label } from '@/components/ui/label';
 import { ApiError, api } from '@/lib/api';
 import { workspacePath } from '@/lib/nav';
 
-/** The Owner's first brand: one name, one button, then straight into that brand's Home. */
-export function CreateBrandForm() {
+/**
+ * A new brand: one name, one button, then straight into that brand. The first-brand screen lands
+ * on Home; Owner tools lands on the new brand's Settings, where its team is set up next.
+ */
+export function CreateBrandForm({ landOn = 'home' }: { landOn?: 'home' | 'settings' }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,7 +38,7 @@ export function CreateBrandForm() {
         method: 'POST',
         body: JSON.stringify(parsed.data),
       });
-      router.push(workspacePath(created.slug));
+      router.push(workspacePath(created.slug, landOn));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
       setBusy(false);

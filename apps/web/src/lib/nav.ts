@@ -27,3 +27,6 @@ export function switchSlugPath(pathname: string, newSlug: string): string {
 export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+
+/** The Owner's tools, above every brand. */
+export const OWNER_PATH = '/owner';

@@ -28,25 +28,35 @@ function BrandMark({ name }: { name: string }) {
 const BOX =
   'mb-4 flex min-h-12 w-full items-center justify-between gap-2 rounded-md border border-border bg-[#FAFAFA] px-3 py-2 text-left text-sm font-semibold text-foreground';
 
-/** The current brand, and (with more than one) a menu to move to the same screen in another. */
-export function BrandSwitcher({ current, brands }: { current: Brand; brands: Brand[] }) {
+/**
+ * The current brand, and (with more than one) a menu to move to the same screen in another.
+ * With no current brand (the Owner tools page) it is a "Choose a brand" menu that opens the
+ * chosen brand's Home.
+ */
+export function BrandSwitcher({ current, brands }: { current: Brand | null; brands: Brand[] }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const label = (
+  const label = current ? (
     <span className="flex min-w-0 items-center gap-2.5">
       <BrandMark name={current.name} />
       <span className="truncate">{current.name}</span>
     </span>
+  ) : (
+    <span className="truncate text-muted-foreground">
+      {brands.length > 0 ? 'Choose a brand' : 'No brands yet'}
+    </span>
   );
 
   // Nothing to switch to: a plain label, not a button that opens a one-item menu.
-  if (brands.length < 2) return <div className={BOX}>{label}</div>;
+  if (current ? brands.length < 2 : brands.length === 0) {
+    return <div className={BOX}>{label}</div>;
+  }
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Switch brand. Current brand: ${current.name}`}
+        aria-label={current ? `Switch brand. Current brand: ${current.name}` : 'Choose a brand'}
         className={`${BOX} cursor-pointer outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
       >
         {label}
@@ -66,9 +76,9 @@ export function BrandSwitcher({ current, brands }: { current: Brand; brands: Bra
       <DropdownMenuContent align="start">
         <DropdownMenuLabel>Your brands</DropdownMenuLabel>
         <DropdownMenuRadioGroup
-          value={current.slug}
+          value={current?.slug ?? ''}
           onValueChange={(slug) => {
-            if (slug !== current.slug) router.push(switchSlugPath(pathname, slug));
+            if (slug !== current?.slug) router.push(switchSlugPath(pathname, slug));
           }}
         >
           {brands.map((b) => (

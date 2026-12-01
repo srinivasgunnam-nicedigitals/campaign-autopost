@@ -93,9 +93,8 @@ test('switch brands, a brand you do not belong to is a 404, and the menu stacks 
   await expect(
     page.getByRole('heading', { level: 1, name: `Settings · ${brandA.name}` }),
   ).toBeVisible();
-  await expect(
-    page.getByText('Team and connected accounts arrive in the next update.'),
-  ).toBeVisible();
+  // The seeded user is a creator: Settings is read-only for them.
+  await expect(page.getByText('Only admins can change these settings.')).toBeVisible();
   const navBox = await menu.boundingBox();
   const mainBox = await page.getByRole('main').boundingBox();
   if (!navBox || !mainBox) throw new Error('menu or content not rendered');
