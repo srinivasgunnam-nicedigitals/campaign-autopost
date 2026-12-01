@@ -1,13 +1,22 @@
 import { execSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 
 // `/` opens the first brand's Home, or an empty state when the Owner can see no brand yet (a
-// fresh database), so "home" is either URL.
-const HOME = /\/(w\/[^/]+\/home)?$/;
+// fresh database). Either is "home"; a `/` that renders neither (say it stopped redirecting) fails.
+// Wait for one of the two screens first: right after login the URL is briefly a bare `/`.
+const EMPTY_STATE = /^(Create your first brand|You haven't been added to a brand yet)$/;
+
+async function expectHome(page: Page) {
+  const brandHome = page.getByRole('heading', { level: 1, name: 'Home' });
+  const emptyState = page.getByRole('heading', { name: EMPTY_STATE });
+  await expect(brandHome.or(emptyState)).toBeVisible();
+  if (await emptyState.isVisible()) await expect(page).toHaveURL(/\/$/);
+  else await expect(page).toHaveURL(/\/w\/[^/]+\/home$/);
+}
 
 /** Mints an Owner invite with the real CLI and returns its path (/invite/<token>). */
 function createOwnerInvite(email: string): string {
@@ -34,7 +43,7 @@ test('owner invite, log out, log in, wrong password', async ({ page, baseURL }) 
   await page.getByLabel('Choose a password').fill(password);
   await page.getByRole('button', { name: 'Accept invite' }).click();
 
-  await expect(page).toHaveURL(HOME);
+  await expectHome(page);
   await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
 
   // The link is single-use.
@@ -69,7 +78,7 @@ test('owner invite, log out, log in, wrong password', async ({ page, baseURL }) 
   await page.getByLabel('Email').fill(email.toUpperCase());
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page).toHaveURL(HOME);
+  await expectHome(page);
   expect(new URL(page.url()).origin).toBe(new URL(baseURL ?? '').origin);
   await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
 });

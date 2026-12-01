@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { createDb, schema } from '@cap/db';
+import { createDb, inArray, schema } from '@cap/db';
 // The API's hashPassword is a bare `hash()` with @node-rs/argon2's defaults (Argon2id); calling
 // the same function here gives a hash the API's verify accepts.
 import { hash } from '@node-rs/argon2';
@@ -21,6 +21,7 @@ export interface SeededBrand {
 }
 
 export interface SeededUser {
+  id: string;
   email: string;
   password: string;
   member: SeededBrand[];
@@ -43,6 +44,7 @@ export async function seedUser(memberOf: number, notMemberOf: number): Promise<S
   }));
 
   const db = createDb(databaseUrl());
+  let userId = '';
   try {
     await db.transaction(async (tx) => {
       const [user] = await tx
@@ -50,6 +52,7 @@ export async function seedUser(memberOf: number, notMemberOf: number): Promise<S
         .values({ email, name: 'E2E Shell', passwordHash: await hash(password) })
         .returning({ id: schema.users.id });
       if (!user) throw new Error('user insert returned no row');
+      userId = user.id;
       const rows = await tx
         .insert(schema.workspaces)
         .values(brands)
@@ -67,9 +70,37 @@ export async function seedUser(memberOf: number, notMemberOf: number): Promise<S
     await db.$client.end();
   }
   return {
+    id: userId,
     email,
     password,
     member: brands.slice(0, memberOf),
     other: brands.slice(memberOf),
   };
+}
+
+/**
+ * Undoes a run's footprint without cascading deletes: the seeded brands are archived, so they drop
+ * out of /api/me and every dev Owner's brand switcher, and the seeded users' sessions are deleted.
+ * The user and brand rows stay (audit and membership rows may point at them).
+ */
+export async function retireSeeded(users: SeededUser[]): Promise<void> {
+  if (users.length === 0) return;
+  const slugs = users.flatMap((u) => [...u.member, ...u.other].map((b) => b.slug));
+  const db = createDb(databaseUrl());
+  try {
+    if (slugs.length > 0) {
+      await db
+        .update(schema.workspaces)
+        .set({ archivedAt: new Date() })
+        .where(inArray(schema.workspaces.slug, slugs));
+    }
+    await db.delete(schema.sessions).where(
+      inArray(
+        schema.sessions.userId,
+        users.map((u) => u.id),
+      ),
+    );
+  } finally {
+    await db.$client.end();
+  }
 }

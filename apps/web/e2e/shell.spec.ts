@@ -1,5 +1,16 @@
 import { expect, type Page, test } from '@playwright/test';
-import { seedUser } from './seed';
+import { retireSeeded, type SeededUser, seedUser } from './seed';
+
+// Seeded rows are archived after the file runs, so they never pile up in dev Owners' switchers.
+const seeded: SeededUser[] = [];
+async function seed(memberOf: number, notMemberOf: number): Promise<SeededUser> {
+  const user = await seedUser(memberOf, notMemberOf);
+  seeded.push(user);
+  return user;
+}
+test.afterAll(async () => {
+  await retireSeeded(seeded);
+});
 
 async function logIn(page: Page, email: string, password: string) {
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
@@ -13,7 +24,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 test('switch brands, a brand you do not belong to is a 404, and the menu stacks on a phone', async ({
   page,
 }) => {
-  const user = await seedUser(2, 1);
+  const user = await seed(2, 1);
   const [brandA, brandB] = user.member;
   const [brandC] = user.other;
   if (!brandA || !brandB || !brandC) throw new Error('seed returned too few brands');
@@ -68,7 +79,8 @@ test('switch brands, a brand you do not belong to is a 404, and the menu stacks 
 
   // A brand the user does not belong to, and one that does not exist, show the 404 page.
   for (const slug of [brandC.slug, `${brandC.slug}-missing`]) {
-    await page.goto(`/w/${slug}/home`, { waitUntil: 'domcontentloaded' });
+    const res = await page.goto(`/w/${slug}/home`, { waitUntil: 'domcontentloaded' });
+    expect(res?.status()).toBe(404);
     await expect(page.getByRole('heading', { name: "We couldn't find that page" })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
   }
@@ -102,7 +114,7 @@ test('switch brands, a brand you do not belong to is a 404, and the menu stacks 
 });
 
 test('a team member with no brands sees an empty state', async ({ page }) => {
-  const user = await seedUser(0, 1);
+  const user = await seed(0, 1);
   await logIn(page, user.email, user.password);
   await expect(
     page.getByRole('heading', { name: "You haven't been added to a brand yet" }),

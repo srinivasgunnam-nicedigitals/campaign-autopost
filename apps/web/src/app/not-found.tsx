@@ -13,7 +13,10 @@ export default function NotFound() {
               The link may be wrong, or the page may belong to a brand you're not part of.
             </CardDescription>
           </CardHeader>
-          <Link href="/" className="text-sm font-medium">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center self-start text-sm font-medium"
+          >
             Go to your home page
           </Link>
         </Card>
