@@ -1,0 +1,62 @@
+# Public entry point. Caddy obtains and renews certificates itself (automatic HTTPS); for
+# APP_DOMAIN=localhost it uses its own local CA instead.
+{
+	# No access log, on purpose: invite tokens travel in URL paths (/invite/<token>,
+	# /api/invites/<token>, /login?next=/invite/<token>). Caddy only writes an access log when a
+	# site has a `log` directive, so never add one. The default logger still prints errors, and
+	# an error entry carries the request; drop its URI and headers (cookies) so a proxy error
+	# can't leak a token either.
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers delete
+			}
+		}
+	}
+}
+
+(security_headers) {
+	header {
+		# HSTS_MAX_AGE is only for local testing on localhost; a real domain keeps the default.
+		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:31536000}"
+		X-Content-Type-Options nosniff
+		-Server
+		# Referrer-Policy is deliberately not set here: the app sends no-referrer on /invite and
+		# /login, and nothing in this file may override it.
+	}
+}
+
+{$APP_DOMAIN} {
+	import security_headers
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# Presigned media links (S3_PUBLIC_ENDPOINT=https://media.{APP_DOMAIN}). A host of its own,
+# not a /media path on the app domain: a SigV4 signature covers the request path and Host, so
+# MinIO must see exactly the path and Host the link was signed for. Caddy passes Host through
+# unchanged. Only reads of objects are let through; the console (9001) is not proxied at all.
+media.{$APP_DOMAIN} {
+	import security_headers
+
+	@admin path /minio/*
+	handle @admin {
+		respond 404
+	}
+	@read method GET HEAD
+	handle @read {
+		reverse_proxy minio:9000
+	}
+	handle {
+		respond 405
+	}
+}

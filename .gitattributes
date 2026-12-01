@@ -1,0 +1,7 @@
+# Files copied into Linux images must keep LF endings on every checkout, Windows included:
+# a CRLF shebang or crontab line fails inside the container.
+*.sh text eol=lf
+infra/backup.cron text eol=lf
+infra/Caddyfile text eol=lf
+**/Dockerfile text eol=lf
+infra/*.Dockerfile text eol=lf
