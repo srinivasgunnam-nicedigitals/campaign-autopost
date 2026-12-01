@@ -83,7 +83,7 @@ chmod 600 .env.production
 
 Generate each secret and paste it into `.env.production`, replacing the placeholder. Never
 commit this file (it is in `.gitignore`), never paste it into chat, and keep a copy in the team
-password manager: **losing `TOKEN_ENC_KEY` means every Meta connection has to be redone.**
+password manager: **losing `TOKEN_ENC_KEY` means the Owner has to reconnect Meta.**
 
 | Setting | Generate with |
 |---|---|
@@ -242,7 +242,10 @@ dc up -d
 ```
 
 The restored database must be used with the same `TOKEN_ENC_KEY` it was backed up under, or
-the Meta connections can't be read (Owner reconnects them).
+the stored Meta access key can't be read and every brand check says to reconnect. The Owner then
+reconnects Meta once in Owner tools with the system-user token; that is the only Meta key we
+store (Page tokens are fetched from Meta at use), so every brand works again without assigning
+any account again.
 
 When finished, remove the downloaded copy:
 

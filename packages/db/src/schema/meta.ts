@@ -23,7 +23,9 @@ export const workspaceAccounts = pgTable(
     platform: text('platform').notNull(),
     externalId: text('external_id').notNull(),
     displayName: text('display_name').notNull(),
-    pageTokenEnc: text('page_token_enc'),
+    // Instagram only: the Facebook Page it publishes through. Not a credential: the Page's token
+    // is fetched live with the system-user token at use, so a reconnect is all a rotation needs.
+    linkedPageId: text('linked_page_id'),
     connectionId: uuid('connection_id')
       .notNull()
       .references(() => metaConnections.id),

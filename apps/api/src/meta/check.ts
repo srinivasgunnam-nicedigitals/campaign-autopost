@@ -5,7 +5,7 @@ import type { AccountCheckResult } from '@cap/shared';
 import { decryptToken, TokenKeyError } from '../crypto/tokens.js';
 import type { Env } from '../env.js';
 import type { Storage } from '../storage.js';
-import type { Platform } from './discover.js';
+import { fetchPageToken, type Platform } from './discover.js';
 import { type GraphClient, GraphError } from './graph.js';
 
 export interface CheckDeps {
@@ -26,7 +26,26 @@ export const CHECK_MESSAGES = {
   other: "We couldn't reach Meta. Try again in a few minutes.",
   nameNotApproved: "Connected, but Meta hasn't approved the display name yet.",
   unreadableKey: "We can't read this brand's stored access key. Ask the Owner to reconnect.",
+  relink:
+    "We don't know which Facebook Page this Instagram account posts through. Ask the Owner to assign it again.",
+  testImage: "We couldn't prepare the test image. Please try again in a moment.",
 } as const;
+
+/** Our own storage failed while preparing the Instagram check: not Meta's doing. */
+class CheckImageError extends Error {
+  constructor(cause: unknown) {
+    super('could not prepare the check image', { cause });
+    this.name = 'CheckImageError';
+  }
+}
+
+/** An Instagram row assigned before its linked Page was recorded. */
+class NoLinkedPageError extends Error {
+  constructor() {
+    super('no linked Page recorded for this Instagram account');
+    this.name = 'NoLinkedPageError';
+  }
+}
 
 const CHECK_TEXT = 'Connection check';
 const PRESIGN_SECONDS = 600;
@@ -46,6 +65,8 @@ function loadCheckImage(): Promise<Buffer> {
 function messageFor(err: unknown): string {
   if (err instanceof TokenKeyError) return CHECK_MESSAGES.unreadableKey;
   if (err instanceof GraphError) return CHECK_MESSAGES[err.kind];
+  if (err instanceof CheckImageError) return CHECK_MESSAGES.testImage;
+  if (err instanceof NoLinkedPageError) return CHECK_MESSAGES.relink;
   return CHECK_MESSAGES.other;
 }
 
@@ -74,19 +95,35 @@ export async function checkWorkspace(
   const connEnc = new Map(connections.map((c) => [c.id, c.tokenEnc]));
   const key = deps.env.TOKEN_ENC_KEY;
 
-  const decrypt = (enc: string | null | undefined) => {
+  // The system-user token is the only Meta credential we store. An unreadable one (a lost or
+  // changed TOKEN_ENC_KEY, a restore under another key) is fixed by the Owner reconnecting.
+  const systemToken = (connectionId: string) => {
+    const enc = connEnc.get(connectionId);
     if (!enc) throw new TokenKeyError();
     return decryptToken(enc, key);
   };
-  // Content publishing runs on the Page token; WhatsApp on the system-user token.
-  const tokenFor = (a: AccountRow) =>
-    a.platform === 'whatsapp' ? decrypt(connEnc.get(a.connectionId)) : decrypt(a.pageTokenEnc);
+  // Content publishing runs on a Page token, read live so it is never stale; a Page and its
+  // Instagram account share one read per check. A failed read is shared too, as it should be.
+  const pageTokens = new Map<string, Promise<string>>();
+  const pageToken = (connectionId: string, pageId: string) => {
+    const k = `${connectionId}|${pageId}`;
+    let p = pageTokens.get(k);
+    if (!p) {
+      p = fetchPageToken(deps.graph, pageId, systemToken(connectionId));
+      pageTokens.set(k, p);
+    }
+    return p;
+  };
 
   const checkOne = async (a: AccountRow): Promise<string | null> => {
-    const token = tokenFor(a);
-    if (a.platform === 'facebook') return checkFacebook(deps, a.externalId, token);
-    if (a.platform === 'instagram') return checkInstagram(deps, a.externalId, token);
-    return checkWhatsapp(deps, a.externalId, token);
+    if (a.platform === 'facebook') {
+      return checkFacebook(deps, a.externalId, await pageToken(a.connectionId, a.externalId));
+    }
+    if (a.platform === 'instagram') {
+      if (!a.linkedPageId) throw new NoLinkedPageError();
+      return checkInstagram(deps, a.externalId, await pageToken(a.connectionId, a.linkedPageId));
+    }
+    return checkWhatsapp(deps, a.externalId, systemToken(a.connectionId));
   };
 
   const results: AccountCheckResult = [];
@@ -143,20 +180,31 @@ async function checkFacebook(deps: CheckDeps, pageId: string, token: string) {
 
 async function checkInstagram(deps: CheckDeps, igId: string, token: string) {
   const objectKey = `checks/${randomUUID()}.jpg`;
-  await deps.storage.putObject(objectKey, await loadCheckImage(), 'image/jpeg');
+  let uploaded = false;
   try {
-    const imageUrl = await deps.storage.presignGet(objectKey, PRESIGN_SECONDS);
+    let imageUrl: string;
+    try {
+      await deps.storage.putObject(objectKey, await loadCheckImage(), 'image/jpeg');
+      uploaded = true;
+      imageUrl = await deps.storage.presignGet(objectKey, PRESIGN_SECONDS);
+    } catch (err) {
+      throw new CheckImageError(err);
+    }
     // Creating the container proves access; media_publish is never called, so nothing appears.
     await deps.graph.post(`${igId}/media`, token, { image_url: imageUrl, caption: CHECK_TEXT });
     return null;
   } finally {
-    await deps.storage.deleteObject(objectKey).catch((err: unknown) => {
-      deps.log?.warn(
-        { objectKey, kind: err instanceof Error ? err.name : 'unknown' },
-        'could not delete the check image',
-      );
-    });
+    if (uploaded) await removeCheckImage(deps, objectKey);
   }
+}
+
+async function removeCheckImage(deps: CheckDeps, objectKey: string) {
+  await deps.storage.deleteObject(objectKey).catch((err: unknown) => {
+    deps.log?.warn(
+      { objectKey, kind: err instanceof Error ? err.name : 'unknown' },
+      'could not delete the check image',
+    );
+  });
 }
 
 async function checkWhatsapp(deps: CheckDeps, phoneId: string, token: string) {

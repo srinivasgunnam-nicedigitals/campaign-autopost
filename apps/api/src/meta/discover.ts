@@ -1,18 +1,22 @@
-import type { GraphClient } from './graph.js';
+import { type GraphClient, GraphError } from './graph.js';
 
 export type Platform = 'facebook' | 'instagram' | 'whatsapp';
 
-/**
- * Something the system-user token can post to. `pageToken` is set for a Facebook Page and for
- * the Instagram account linked to it: Instagram content publishing runs on that Page's token.
- * It is a credential, so it must never leave the server.
- */
-export interface Asset {
-  platform: Platform;
+interface AssetBase {
   externalId: string;
   displayName: string;
-  pageToken?: string;
 }
+
+/**
+ * Something the system-user token can post to. Facebook and Instagram publishing run on a Page
+ * token (an Instagram account uses the token of its linked Page). Discovery keeps no token, only
+ * whether Meta handed one over (`pageAccess`): the token is fetched live where it is used, so a
+ * reconnect with a new system-user token is all a lost key or a rotation ever needs.
+ */
+export type Asset =
+  | (AssetBase & { platform: 'facebook'; pageAccess: boolean })
+  | (AssetBase & { platform: 'instagram'; linkedPageId: string; pageAccess: boolean })
+  | (AssetBase & { platform: 'whatsapp' });
 
 interface Paged<T> {
   data?: T[];
@@ -53,6 +57,25 @@ async function all<T>(
   return out;
 }
 
+/**
+ * Reads a Page's token live with the system-user token. A Page Meta gives no token for is a
+ * permission problem on Meta's side (the Page is not shared with our system user with the right
+ * tasks), not a dead key, so it is reported as such.
+ */
+export async function fetchPageToken(
+  graph: GraphClient,
+  pageId: string,
+  systemToken: string,
+): Promise<string> {
+  const page = await graph.get<{ access_token?: string }>(pageId, systemToken, {
+    fields: 'access_token',
+  });
+  if (!page?.access_token) {
+    throw new GraphError('Meta returned no Page token', 200, undefined, undefined, 'permission');
+  }
+  return page.access_token;
+}
+
 export async function discoverAssets(
   graph: GraphClient,
   token: string,
@@ -64,20 +87,16 @@ export async function discoverAssets(
     fields: 'id,name,access_token,instagram_business_account{id,username}',
   });
   for (const p of pages) {
-    const pageToken = p.access_token;
-    assets.push({
-      platform: 'facebook',
-      externalId: p.id,
-      displayName: p.name,
-      ...(pageToken ? { pageToken } : {}),
-    });
+    const pageAccess = Boolean(p.access_token);
+    assets.push({ platform: 'facebook', externalId: p.id, displayName: p.name, pageAccess });
     const ig = p.instagram_business_account;
     if (ig) {
       assets.push({
         platform: 'instagram',
         externalId: ig.id,
         displayName: ig.username ?? p.name,
-        ...(pageToken ? { pageToken } : {}),
+        linkedPageId: p.id,
+        pageAccess,
       });
     }
   }

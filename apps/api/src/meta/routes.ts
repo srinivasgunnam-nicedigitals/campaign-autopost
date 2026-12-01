@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { recordAudit } from '../audit.js';
-import { decryptToken, encryptToken, TokenKeyError } from '../crypto/tokens.js';
+import { decryptToken, TokenKeyError } from '../crypto/tokens.js';
 import { forbidden, requireWorkspace, type WorkspaceRow } from '../workspaces/guard.js';
 import { CHECK_MESSAGES, checkWorkspace } from './check.js';
 import { connectedAt, getConnection, saveConnection } from './connection.js';
@@ -129,7 +129,7 @@ export async function metaRoutes(app: FastifyInstance): Promise<void> {
     const where = new Map(
       assigned.map((a) => [`${a.platform}|${a.externalId}`, { slug: a.slug, name: a.name }]),
     );
-    // Page tokens stay on the server: only these four fields leave.
+    // Only these four fields leave; discovery holds no token anyway.
     return found.assets.map((a) => ({
       platform: a.platform,
       externalId: a.externalId,
@@ -150,7 +150,7 @@ export async function metaRoutes(app: FastifyInstance): Promise<void> {
       const ws = req.workspace as WorkspaceRow;
       const wanted = [...new Set(req.body.externalIds)];
 
-      // Names and tokens come from Meta, never from the request.
+      // Names and Page links come from Meta, never from the request.
       const found = await discover(req, reply);
       if (!found) return reply;
       const chosen: Asset[] = [];
@@ -165,6 +165,17 @@ export async function metaRoutes(app: FastifyInstance): Promise<void> {
           );
         }
         chosen.push(...matches);
+      }
+      // Posting to a Page or its Instagram account needs the Page's own token. A Page Meta hands
+      // no token for would only fail its check, so refuse it here with the reason.
+      const locked = chosen.find((a) => a.platform !== 'whatsapp' && !a.pageAccess);
+      if (locked) {
+        return fail(
+          reply,
+          400,
+          'no_page_access',
+          `Meta hasn't given us permission to post to ${locked.displayName} yet. The Owner needs to add it to our Business portfolio.`,
+        );
       }
       const keyOf = (a: { platform: string; externalId: string }) =>
         `${a.platform}|${a.externalId}`;
@@ -208,12 +219,12 @@ export async function metaRoutes(app: FastifyInstance): Promise<void> {
           for (const a of chosen) {
             const values = {
               displayName: a.displayName,
-              pageTokenEnc: a.pageToken ? encryptToken(a.pageToken, encKey()) : null,
+              linkedPageId: a.platform === 'instagram' ? a.linkedPageId : null,
               connectionId: found.connectionId,
             };
             const existing = currentByKey.get(keyOf(a));
             if (existing) {
-              // Refresh the stored name and Page token: Meta may have rotated either.
+              // Refresh the stored name and linked Page: either may have changed on Meta.
               await tx
                 .update(schema.workspaceAccounts)
                 .set(values)

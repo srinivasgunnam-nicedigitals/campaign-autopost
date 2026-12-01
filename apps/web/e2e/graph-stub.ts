@@ -36,7 +36,12 @@ export async function startGraphStub(): Promise<GraphStub> {
   const igId = `e2e-ig-${suffix}`;
   let postN = 0;
 
-  const routes = (method: string, path: string, token: string): [number, unknown] => {
+  const routes = (
+    method: string,
+    path: string,
+    token: string,
+    query: URLSearchParams,
+  ): [number, unknown] => {
     const system = token === STUB_SYSTEM_TOKEN;
     const page = token === PAGE_TOKEN;
     const badKey = (): [number, unknown] => [401, metaError(190, 'Invalid OAuth access token.')];
@@ -44,6 +49,10 @@ export async function startGraphStub(): Promise<GraphStub> {
     // PUT /meta/connection validates the key with `me?fields=id,name`.
     if (method === 'GET' && path === 'me') {
       return system ? [200, { id: 'e2e-system-user', name: 'E2E System User' }] : badKey();
+    }
+    // The check reads the Page token live with the system-user key; nothing stores it.
+    if (method === 'GET' && path === pageId && query.get('fields') === 'access_token') {
+      return system ? [200, { id: pageId, access_token: PAGE_TOKEN }] : badKey();
     }
     // Discovery: Pages (with their tokens and linked Instagram accounts), then WhatsApp.
     if (method === 'GET' && path === 'me/accounts') {
@@ -95,7 +104,7 @@ export async function startGraphStub(): Promise<GraphStub> {
       const auth = req.headers.authorization ?? '';
       const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
       const [status, body] = url.pathname.startsWith(prefix)
-        ? routes(req.method ?? 'GET', url.pathname.slice(prefix.length), token)
+        ? routes(req.method ?? 'GET', url.pathname.slice(prefix.length), token, url.searchParams)
         : [404, metaError(100, 'Unknown Graph version')];
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(body));

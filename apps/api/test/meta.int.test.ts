@@ -1,4 +1,4 @@
-import { and, eq, schema } from '@cap/db';
+import { eq, schema } from '@cap/db';
 import { AccountCheckResult } from '@cap/shared';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/auth/password.js';
@@ -15,9 +15,24 @@ function must<T>(v: T | undefined | null): T {
 
 const KEY = testEnvSource.TOKEN_ENC_KEY;
 const SYSTEM_TOKEN = 'GOOD-SYSTEM-TOKEN-abc123';
+const NEW_SYSTEM_TOKEN = 'ROTATED-SYSTEM-TOKEN-def456';
 const PAGE1_TOKEN = 'PAGE-TOKEN-p1-secret';
 const PAGE2_TOKEN = 'PAGE-TOKEN-p2-secret';
-const SECRETS = [SYSTEM_TOKEN, PAGE1_TOKEN, PAGE2_TOKEN, 'BAD-TOKEN-zzz'];
+const NEW_PAGE2_TOKEN = 'PAGE-TOKEN-p2-rotated-secret';
+const SECRETS = [
+  SYSTEM_TOKEN,
+  NEW_SYSTEM_TOKEN,
+  PAGE1_TOKEN,
+  PAGE2_TOKEN,
+  NEW_PAGE2_TOKEN,
+  'BAD-TOKEN-zzz',
+];
+// System-user tokens Meta currently accepts, and the Page token each one is handed per Page.
+let liveSystemTokens = new Set([SYSTEM_TOKEN]);
+const pageTokens: Record<string, Record<string, string | undefined>> = {
+  [SYSTEM_TOKEN]: { p1: PAGE1_TOKEN, p2: PAGE2_TOKEN },
+  [NEW_SYSTEM_TOKEN]: { p1: PAGE1_TOKEN, p2: NEW_PAGE2_TOKEN },
+};
 
 const READY = 'Ready to post';
 const AUTH_MSG =
@@ -28,6 +43,9 @@ const RATE_MSG = 'Meta is limiting requests right now. Try again in an hour.';
 const NAME_MSG = "Connected, but Meta hasn't approved the display name yet.";
 const KEY_MSG = "We can't read this brand's stored access key. Ask the Owner to reconnect.";
 const NETWORK_MSG = "We couldn't reach Meta. Try again in a few minutes.";
+const IMAGE_MSG = "We couldn't prepare the test image. Please try again in a moment.";
+const RELINK_MSG =
+  "We don't know which Facebook Page this Instagram account posts through. Ask the Owner to assign it again.";
 
 const gErr = (code: number | undefined, kind: GraphError['kind'], status = 400) =>
   new GraphError('Meta said no', status, code, undefined, kind);
@@ -46,9 +64,12 @@ let script: Record<string, Answer> = {};
 
 const baseScript = (): Record<string, Answer> => ({
   'GET me': (c: Call) => {
-    if (c.token !== SYSTEM_TOKEN) throw gErr(190, 'auth', 401);
+    if (!liveSystemTokens.has(c.token)) throw gErr(190, 'auth', 401);
     return { id: 'u1', name: 'System User' };
   },
+  // The live Page-token read the check makes with the system-user token.
+  'GET p1': (c: Call) => pageRead('p1', c),
+  'GET p2': (c: Call) => pageRead('p2', c),
   'GET me/accounts': {
     data: [
       {
@@ -67,6 +88,8 @@ const baseScript = (): Record<string, Answer> => ({
   },
   'POST p1/feed': { id: 'p1_777' },
   'DELETE p1_777': {},
+  'POST p2/feed': { id: 'p2_888' },
+  'DELETE p2_888': {},
   'POST ig1/media': { id: 'container1' },
   'GET ph1': {
     id: 'ph1',
@@ -76,6 +99,13 @@ const baseScript = (): Record<string, Answer> => ({
     name_status: 'APPROVED',
   },
 });
+
+function pageRead(id: string, c: Call) {
+  if (!liveSystemTokens.has(c.token)) throw gErr(190, 'auth', 401);
+  if (c.query?.fields !== 'access_token') throw new Error(`unexpected fields ${c.query?.fields}`);
+  const token = pageTokens[c.token]?.[id];
+  return token ? { id, access_token: token } : { id };
+}
 
 function answer(c: Call): unknown {
   calls.push(c);
@@ -99,8 +129,10 @@ const graph: GraphClient = {
 // ---- fake Storage ----
 const puts: { key: string; size: number; contentType: string }[] = [];
 const deletes: string[] = [];
+let storageDown = false;
 const storage: Storage = {
   putObject: async (key, body, contentType) => {
+    if (storageDown) throw Object.assign(new Error('connect ECONNREFUSED'), { name: 'S3Error' });
     puts.push({ key, size: body.length, contentType });
   },
   presignGet: async (key, ttl) => `https://media.example.com/${key}?ttl=${ttl}`,
@@ -164,6 +196,7 @@ beforeAll(async () => {
     ['alpha', 'Alpha & Co'],
     ['beta', 'Beta Ltd'],
     ['gamma', 'Gamma'],
+    ['delta', 'Delta'],
   ] as const) {
     const [w] = await t.db.insert(schema.workspaces).values({ name, slug }).returning();
     wsIds[slug] = must(w).id;
@@ -179,6 +212,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   script = baseScript();
+  storageDown = false;
   calls.length = 0;
   puts.length = 0;
   deletes.length = 0;
@@ -187,12 +221,20 @@ beforeEach(() => {
 describe('discoverAssets', () => {
   it('maps a Page with an Instagram account into two assets, plus WhatsApp numbers once', async () => {
     const assets = await discoverAssets(graph, SYSTEM_TOKEN, '123');
+    // Discovery keeps no token: only whether the Page has one, and the Instagram account's Page.
     expect(assets).toEqual([
-      { platform: 'facebook', externalId: 'p1', displayName: 'Alpha Page', pageToken: PAGE1_TOKEN },
-      { platform: 'instagram', externalId: 'ig1', displayName: 'alpha.ig', pageToken: PAGE1_TOKEN },
-      { platform: 'facebook', externalId: 'p2', displayName: 'Beta Page', pageToken: PAGE2_TOKEN },
+      { platform: 'facebook', externalId: 'p1', displayName: 'Alpha Page', pageAccess: true },
+      {
+        platform: 'instagram',
+        externalId: 'ig1',
+        displayName: 'alpha.ig',
+        linkedPageId: 'p1',
+        pageAccess: true,
+      },
+      { platform: 'facebook', externalId: 'p2', displayName: 'Beta Page', pageAccess: true },
       { platform: 'whatsapp', externalId: 'ph1', displayName: 'Alpha (+91 98765 43210)' },
     ]);
+    expect(JSON.stringify(assets)).not.toContain(PAGE1_TOKEN);
     const pages = must(calls.find((c) => c.path === 'me/accounts'));
     expect(pages.query?.fields).toBe(
       'id,name,access_token,instagram_business_account{id,username}',
@@ -305,7 +347,28 @@ describe('assigning accounts to a brand', () => {
     expect(await t.db.select().from(schema.workspaceAccounts)).toHaveLength(0);
   });
 
-  it('stores the accounts with page tokens encrypted (Instagram uses its Page token)', async () => {
+  it('refuses a Page Meta gives us no Page access to, naming it', async () => {
+    script['GET me/accounts'] = {
+      data: [
+        {
+          id: 'p9',
+          name: 'Locked Page',
+          instagram_business_account: { id: 'ig9', username: 'locked.ig' },
+        },
+      ],
+    };
+    for (const id of ['p9', 'ig9']) {
+      const res = await call('owner', 'PUT', '/api/workspaces/alpha/accounts', {
+        externalIds: [id],
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe('no_page_access');
+      expect(res.json().error.message).toMatch(/^Meta hasn't given us permission to post to /);
+    }
+    expect(await t.db.select().from(schema.workspaceAccounts)).toHaveLength(0);
+  });
+
+  it('stores the accounts with no token, and the Instagram account with its Page id', async () => {
     const res = await call('owner', 'PUT', '/api/workspaces/alpha/accounts', {
       externalIds: ['p1', 'ig1', 'ph1'],
     });
@@ -315,9 +378,11 @@ describe('assigning accounts to a brand', () => {
       .from(schema.workspaceAccounts)
       .where(eq(schema.workspaceAccounts.workspaceId, must(wsIds.alpha)));
     const by = Object.fromEntries(rows.map((r) => [r.externalId, r]));
-    expect(decryptToken(must(by.p1?.pageTokenEnc), KEY)).toBe(PAGE1_TOKEN);
-    expect(decryptToken(must(by.ig1?.pageTokenEnc), KEY)).toBe(PAGE1_TOKEN);
-    expect(by.ph1?.pageTokenEnc).toBeNull();
+    expect(by.ig1?.linkedPageId).toBe('p1');
+    expect(by.p1?.linkedPageId).toBeNull();
+    expect(by.ph1?.linkedPageId).toBeNull();
+    expect(Object.keys(must(by.p1))).not.toContain('pageTokenEnc');
+    expect(JSON.stringify(rows)).not.toContain(PAGE1_TOKEN);
     expect(by.ig1?.platform).toBe('instagram');
     expect(by.ig1?.displayName).toBe('alpha.ig');
     expect(
@@ -393,6 +458,11 @@ describe('the brand check', () => {
     expect(msgs(r)).toEqual({ facebook: READY, instagram: READY, whatsapp: READY });
     expect(r.every((x) => x.ok)).toBe(true);
 
+    // The Page token is read live with the system-user key, once for the Page and its Instagram.
+    const pageReads = calls.filter((c) => c.method === 'GET' && c.path === 'p1');
+    expect(pageReads).toHaveLength(1);
+    expect(must(pageReads[0]).token).toBe(SYSTEM_TOKEN);
+    expect(must(pageReads[0]).query).toEqual({ fields: 'access_token' });
     const feed = must(calls.find((c) => c.method === 'POST' && c.path === 'p1/feed'));
     expect(feed.token).toBe(PAGE1_TOKEN);
     expect(feed.body).toEqual({ message: 'Connection check', published: false });
@@ -459,24 +529,33 @@ describe('the brand check', () => {
     });
   });
 
-  it('maps network failures and an unreadable stored key to plain messages', async () => {
+  it('maps a network failure to a plain message', async () => {
     script['GET ph1'] = new GraphError('Could not reach Meta', 0, undefined, undefined, 'other');
-    await t.db
-      .update(schema.workspaceAccounts)
-      .set({ pageTokenEnc: encryptToken(PAGE1_TOKEN, Buffer.alloc(32, 9).toString('base64')) })
-      .where(
-        and(
-          eq(schema.workspaceAccounts.workspaceId, must(wsIds.alpha)),
-          eq(schema.workspaceAccounts.externalId, 'p1'),
-        ),
-      );
     const r = await check();
-    expect(msgs(r)).toEqual({ facebook: KEY_MSG, instagram: READY, whatsapp: NETWORK_MSG });
-    // restore the good key for the remaining tests
+    expect(msgs(r)).toEqual({ facebook: READY, instagram: READY, whatsapp: NETWORK_MSG });
+  });
+
+  it('blames the test image, not Meta, when the image cannot be stored', async () => {
+    storageDown = true;
+    const r = await check();
+    expect(msgs(r)).toEqual({ facebook: READY, instagram: IMAGE_MSG, whatsapp: READY });
+    expect(calls.some((c) => c.path === 'ig1/media')).toBe(false);
+  });
+
+  it('asks for a reconnect on every platform when the stored key cannot be read', async () => {
+    const [conn] = await t.db.select().from(schema.metaConnections);
+    const good = must(conn).tokenEnc;
+    // As after a restore under another TOKEN_ENC_KEY.
     await t.db
-      .update(schema.workspaceAccounts)
-      .set({ pageTokenEnc: encryptToken(PAGE1_TOKEN, KEY) })
-      .where(eq(schema.workspaceAccounts.externalId, 'p1'));
+      .update(schema.metaConnections)
+      .set({ tokenEnc: encryptToken(SYSTEM_TOKEN, Buffer.alloc(32, 9).toString('base64')) });
+    try {
+      const r = await check();
+      expect(msgs(r)).toEqual({ facebook: KEY_MSG, instagram: KEY_MSG, whatsapp: KEY_MSG });
+      expect(calls).toHaveLength(0);
+    } finally {
+      await t.db.update(schema.metaConnections).set({ tokenEnc: good });
+    }
   });
 
   it('returns an empty list for a brand with no accounts', async () => {
@@ -501,6 +580,56 @@ describe('the brand check', () => {
     expect((await call('owner', 'POST', '/api/workspaces/beta/accounts/check')).statusCode).toBe(
       200,
     );
+  });
+});
+
+describe('after a reconnect or a change on Meta', () => {
+  const checkDelta = () => check('delta');
+
+  it('a reconnect with a new key fixes a revoked one: the check uses the new key', async () => {
+    expect(
+      (await call('owner', 'PUT', '/api/workspaces/delta/accounts', { externalIds: ['p2'] }))
+        .statusCode,
+    ).toBe(200);
+    // Meta revokes the stored system-user key.
+    liveSystemTokens = new Set([NEW_SYSTEM_TOKEN]);
+    expect(msgs(await checkDelta())).toEqual({ facebook: AUTH_MSG });
+
+    const res = await call('owner', 'PUT', '/api/meta/connection', {
+      token: NEW_SYSTEM_TOKEN,
+      label: 'Main',
+    });
+    expect(res.statusCode).toBe(200);
+    calls.length = 0;
+    expect(msgs(await checkDelta())).toEqual({ facebook: READY });
+    const read = must(calls.find((c) => c.method === 'GET' && c.path === 'p2'));
+    expect(read.token).toBe(NEW_SYSTEM_TOKEN);
+    const feed = must(calls.find((c) => c.method === 'POST' && c.path === 'p2/feed'));
+    expect(feed.token).toBe(NEW_PAGE2_TOKEN);
+  });
+
+  it('reports a Page that has lost its Page access as a permission problem, not a reconnect', async () => {
+    pageTokens[NEW_SYSTEM_TOKEN] = { p1: PAGE1_TOKEN };
+    try {
+      const r = await checkDelta();
+      expect(r).toEqual([{ platform: 'facebook', ok: false, message: PERMISSION_MSG }]);
+      expect(calls.some((c) => c.path === 'p2/feed')).toBe(false);
+    } finally {
+      pageTokens[NEW_SYSTEM_TOKEN] = { p1: PAGE1_TOKEN, p2: NEW_PAGE2_TOKEN };
+    }
+  });
+
+  it('asks for an Instagram account with no known Page to be assigned again', async () => {
+    const [conn] = await t.db.select().from(schema.metaConnections);
+    await t.db.insert(schema.workspaceAccounts).values({
+      workspaceId: must(wsIds.delta),
+      platform: 'instagram',
+      externalId: 'ig-legacy',
+      displayName: 'legacy.ig',
+      connectionId: must(conn).id,
+    });
+    const r = await checkDelta();
+    expect(msgs(r)).toEqual({ facebook: READY, instagram: RELINK_MSG });
   });
 });
 
