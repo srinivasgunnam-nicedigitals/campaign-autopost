@@ -9,8 +9,8 @@ async function app(extra: { logStream?: { write(c: string): void } } = {}) {
     env: loadEnv(testEnvSource),
     db: {} as never,
     queue: { enqueue: async () => {} },
-    graph: {},
-    storage: {},
+    graph: {} as never,
+    storage: {} as never,
     ...(extra.logStream ? { logStream: extra.logStream } : { logger: false }),
   });
 }

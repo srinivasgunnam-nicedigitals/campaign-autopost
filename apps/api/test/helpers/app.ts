@@ -28,8 +28,12 @@ export async function buildTestApp(overrides: Partial<AppDeps> = {}) {
     env,
     db: testDb.db,
     queue: { enqueue: async () => {} },
-    graph: {},
-    storage: {},
+    graph: {
+      get: async () => ({}) as never,
+      post: async () => ({}) as never,
+      del: async () => {},
+    },
+    storage: { putObject: async () => {}, presignGet: async () => 'http://localhost/x' },
     logger: false,
     ...overrides,
   });

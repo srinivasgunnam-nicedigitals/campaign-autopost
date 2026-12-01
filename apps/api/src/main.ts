@@ -1,19 +1,20 @@
 import { createDb } from '@cap/db';
 import { buildApp } from './app.js';
 import { loadEnv } from './env.js';
+import { createGraphClient } from './meta/graph.js';
 import { createEmailQueue } from './queue.js';
+import { createStorage } from './storage.js';
 
 const env = loadEnv();
 const db = createDb(env.DATABASE_URL);
 const queue = createEmailQueue(env.REDIS_URL);
 
-// Graph client and storage arrive with their own tasks.
 const app = await buildApp({
   env,
   db,
   queue,
-  graph: {},
-  storage: {},
+  graph: createGraphClient({ baseUrl: env.META_GRAPH_BASE_URL, version: env.META_GRAPH_VERSION }),
+  storage: createStorage(env),
 });
 
 const shutdown = async () => {

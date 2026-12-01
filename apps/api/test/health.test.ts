@@ -24,8 +24,8 @@ async function app() {
     env,
     db: {} as never,
     queue: { enqueue: async () => {} },
-    graph: {},
-    storage: {},
+    graph: {} as never,
+    storage: {} as never,
     logger: false,
   });
 }
