@@ -21,10 +21,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
               'password',
               'token',
               'accessToken',
+              'authorization',
+              'cookie',
               'req.headers.authorization',
               'req.headers.cookie',
+              '*.password',
+              '*.token',
+              '*.accessToken',
+              '*.authorization',
+              '*.cookie',
               '*.secret',
             ],
+            stream: deps.logStream,
           },
   });
   app.setValidatorCompiler(validatorCompiler);

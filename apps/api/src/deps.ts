@@ -21,4 +21,6 @@ export interface AppDeps {
   now?: () => Date;
   /** Set false to silence logging (tests). */
   logger?: boolean;
+  /** Where logs are written (tests capture them); defaults to stdout. */
+  logStream?: { write(chunk: string): void };
 }

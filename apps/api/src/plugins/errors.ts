@@ -28,6 +28,10 @@ export function errorsPlugin(app: FastifyInstance): void {
     }
     const status = err.statusCode ?? 500;
     if (status >= 400 && status < 500) {
+      // Fastify's own errors (codes FST_ERR_*) carry raw technical text; ours are plain English.
+      if (err.code?.startsWith('FST_')) {
+        return reply.status(status).send(body('bad_request', "We couldn't read that request."));
+      }
       return reply.status(status).send(body(err.code?.toLowerCase() ?? 'bad_request', err.message));
     }
     req.log.error({ err }, 'unhandled error');
