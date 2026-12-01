@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WhatsApp inbox</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#18181B;background:#F7F7F5}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 860px; background: #F7F7F5">
+<nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; background: #FFFFFF; border-right: 1px solid #E4E4E7; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<button type="button" aria-label="Switch brand" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px; margin-bottom: 16px; border: 1px solid #E4E4E7; border-radius: 10px; background: #FAFAFA; font: inherit; font-size: 14px; font-weight: 600; color: #18181B; cursor: pointer"><span style="display: flex; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; border-radius: 8px; background: #DBEAFE; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-size: 13px">A</span>Brand A</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+<a href="Main.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Home</a>
+<a href="NewPost.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">New post</a>
+<a href="Review.dc.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Review<span style="font-size: 12px; font-weight: 600; background: #FEF3C7; color: #92400E; border-radius: 999px; padding: 2px 8px">3</span></a>
+<a href="Calendar.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Calendar</a>
+<a href="Inbox.dc.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; font-size: 14px; font-weight: 600; text-decoration: none">Inbox<span style="font-size: 12px; font-weight: 600; background: #DBEAFE; color: #1D4ED8; border-radius: 999px; padding: 2px 8px">4</span></a>
+<a href="Settings.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Settings</a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em">WhatsApp inbox</h1>
+<div role="tablist" aria-label="Show" style="display: flex; gap: 4px; background: #F4F4F5; border-radius: 10px; padding: 4px">
+<button type="button" role="tab" aria-selected="true" style="min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.08)">Open</button>
+<button type="button" role="tab" aria-selected="false" style="min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; color: #52525B">Assigned to me</button>
+<button type="button" role="tab" aria-selected="false" style="min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; color: #52525B">Done</button>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 0; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 14px; overflow: hidden; min-height: 620px">
+<ul aria-label="Conversations" style="flex: 1 1 260px; max-width: 340px; margin: 0; padding: 0; list-style: none; border-right: 1px solid #E4E4E7">
+<li><button type="button" style="display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid #F4F4F5; background: #EFF6FF; font: inherit; text-align: left; cursor: pointer"><span style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600">[Customer name]<span style="font-size: 12px; font-weight: 500; color: #52525B">2:14 pm</span></span><span style="font-size: 13px; color: #3F3F46">Is the offer valid in [city] too?</span><span style="font-size: 12px; color: #1D4ED8">Assigned to you</span></button></li>
+<li><button type="button" style="display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid #F4F4F5; background: #FFFFFF; font: inherit; text-align: left; cursor: pointer"><span style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 600">[Customer name]<span style="font-size: 12px; font-weight: 500; color: #52525B">1:02 pm</span></span><span style="font-size: 13px; color: #3F3F46">[Message preview]</span><span style="font-size: 12px; color: #52525B">Not assigned</span></button></li>
+<li><button type="button" style="display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid #F4F4F5; background: #FFFFFF; font: inherit; text-align: left; cursor: pointer"><span style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 500">[Customer name]<span style="font-size: 12px; color: #52525B">Yesterday</span></span><span style="font-size: 13px; color: #3F3F46">[Message preview]</span><span style="font-size: 12px; color: #92400E">Free reply window closed</span></button></li>
+<li><button type="button" style="display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 14px 16px; border: 0; border-bottom: 1px solid #F4F4F5; background: #FFFFFF; font: inherit; text-align: left; cursor: pointer"><span style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 500">[Customer name]<span style="font-size: 12px; color: #52525B">Yesterday</span></span><span style="font-size: 13px; color: #3F3F46">STOP</span><span style="font-size: 12px; color: #52525B">Unsubscribed automatically</span></button></li>
+</ul>
+<section aria-labelledby="thread" style="flex: 999 1 380px; min-width: 0; display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #E4E4E7">
+<div style="display: flex; flex-direction: column; gap: 2px"><h2 id="thread" style="margin: 0; font-size: 16px; font-weight: 600">[Customer name]</h2><span style="font-size: 13px; color: #52525B">+91 ••••• ••[last 3] · replied to [Campaign name]</span></div>
+<div style="display: flex; gap: 8px">
+<button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #D4D4D8; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Assign</button>
+<button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #D4D4D8; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Mark done</button>
+</div>
+</div>
+<div style="flex: 1; padding: 20px; display: flex; flex-direction: column; gap: 12px; background: #FAFAF9">
+<div style="align-self: flex-end; max-width: 70%; padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: #DCFCE7; font-size: 14px; line-height: 1.45">[Campaign message the brand sent]<div style="font-size: 11px; color: #3F3F46; text-align: right; margin-top: 4px">Campaign · Mon 10:00 am</div></div>
+<div style="align-self: flex-start; max-width: 70%; padding: 10px 14px; border-radius: 14px 14px 14px 4px; background: #FFFFFF; border: 1px solid #E4E4E7; font-size: 14px; line-height: 1.45">Is the offer valid in [city] too?<div style="font-size: 11px; color: #52525B; margin-top: 4px">2:14 pm</div></div>
+</div>
+<div style="padding: 16px 20px; border-top: 1px solid #E4E4E7; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 13px; color: #166534">You can reply in your own words for 21 more hours. After that, only an approved template can be sent.</p>
+<div style="display: flex; gap: 10px; align-items: flex-end">
+<label for="reply" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Your reply</label>
+<textarea id="reply" rows="2" placeholder="Write a reply" style="flex: 1; padding: 10px 14px; border: 1px solid #D4D4D8; border-radius: 10px; font: inherit; font-size: 14px; resize: vertical"></textarea>
+<button type="button" style="min-height: 48px; padding: 0 22px; border: 0; border-radius: 10px; background: #2563EB; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Send</button>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

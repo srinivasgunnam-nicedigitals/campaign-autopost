@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review a post</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#18181B;background:#F7F7F5}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 860px; background: #F7F7F5">
+<nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; background: #FFFFFF; border-right: 1px solid #E4E4E7; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<button type="button" aria-label="Switch brand" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px; margin-bottom: 16px; border: 1px solid #E4E4E7; border-radius: 10px; background: #FAFAFA; font: inherit; font-size: 14px; font-weight: 600; color: #18181B; cursor: pointer"><span style="display: flex; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; border-radius: 8px; background: #DBEAFE; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-size: 13px">A</span>Brand A</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+<a href="Main.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Home</a>
+<a href="NewPost.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">New post</a>
+<a href="Review.dc.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; font-size: 14px; font-weight: 600; text-decoration: none">Review<span style="font-size: 12px; font-weight: 600; background: #FEF3C7; color: #92400E; border-radius: 999px; padding: 2px 8px">3</span></a>
+<a href="Calendar.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Calendar</a>
+<a href="Inbox.dc.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Inbox<span style="font-size: 12px; font-weight: 600; background: #DBEAFE; color: #1D4ED8; border-radius: 999px; padding: 2px 8px">4</span></a>
+<a href="Settings.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Settings</a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; max-width: 1120px">
+<header style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em">[Campaign name] · Reel</h1>
+<p style="margin: 0; font-size: 14px; color: #52525B">From [Creator] · Instagram and Facebook · one approval covers both</p>
+</header>
+<div role="alert" style="display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: #FFFBEB; border: 1px solid #FDE68A; font-size: 14px; color: #78350F">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2" style="flex: none; margin-top: 1px"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>
+<span><strong>Please check:</strong> the video says 40% off, but the campaign brief says 30% off. Fix the caption or the brief before approving.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<section aria-labelledby="preview" style="flex: 0 1 340px; display: flex; flex-direction: column; gap: 12px">
+<h2 id="preview" style="margin: 0; font-size: 16px; font-weight: 600">How it will look</h2>
+<div role="tablist" aria-label="Platform" style="display: flex; gap: 4px; background: #F4F4F5; border-radius: 10px; padding: 4px">
+<button type="button" role="tab" aria-selected="true" style="flex: 1; min-height: 40px; border: 0; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; color: #18181B; box-shadow: 0 1px 2px rgba(0,0,0,0.08)">Instagram</button>
+<button type="button" role="tab" aria-selected="false" style="flex: 1; min-height: 40px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; color: #52525B">Facebook</button>
+</div>
+<div style="width: 100%; max-width: 320px; border: 8px solid #18181B; border-radius: 36px; overflow: hidden; background: #FFFFFF; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 13px; font-weight: 600"><span style="width: 28px; height: 28px; border-radius: 50%; background: #DBEAFE"></span>branda</div>
+<div role="img" aria-label="Reel preview" style="aspect-ratio: 9 / 12; background: #E0E7FF; display: flex; align-items: center; justify-content: center; color: #3730A3; font-size: 13px">Reel cover: [cover text]</div>
+<div style="padding: 10px 12px; font-size: 13px; line-height: 1.45"><strong>branda</strong> [Hook line]. [Caption first lines]… <span style="color: #52525B">more</span><div style="color: #1E40AF; margin-top: 4px">#brandA #[campaign] #[tag]</div></div>
+</div>
+</section>
+<section aria-labelledby="text" style="flex: 1 1 380px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<h2 id="text" style="margin: 0; font-size: 16px; font-weight: 600">Caption</h2>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-size: 14px; font-weight: 500; margin-bottom: 8px">Pick a version, then edit if you like</legend>
+<label style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 2px solid #2563EB; border-radius: 10px; font-size: 14px; line-height: 1.45"><input type="radio" name="v" checked style="margin-top: 3px"><span><strong>Version 1</strong><br>[Draft caption from the AI, in the brand's voice]</span></label>
+<label style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid #E4E4E7; border-radius: 10px; font-size: 14px; line-height: 1.45"><input type="radio" name="v" style="margin-top: 3px"><span><strong>Version 2</strong><br>[Alternative caption]</span></label>
+<label style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid #E4E4E7; border-radius: 10px; font-size: 14px; line-height: 1.45"><input type="radio" name="v" style="margin-top: 3px"><span><strong>Version 3</strong><br>[Alternative caption]</span></label>
+</fieldset>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="tags" style="font-size: 14px; font-weight: 500">Hashtags (Instagram allows 5)</label>
+<input id="tags" value="#brandA #[campaign] #[tag]" style="min-height: 44px; padding: 0 14px; border: 1px solid #D4D4D8; border-radius: 10px; font: inherit; font-size: 14px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="time" style="font-size: 14px; font-weight: 500">Post time</label>
+<input id="time" value="Thu, [date] · 6:30 pm" style="min-height: 44px; padding: 0 14px; border: 1px solid #D4D4D8; border-radius: 10px; font: inherit; font-size: 14px">
+</div>
+<p style="margin: 0; font-size: 13px; color: #52525B">The AI saw: [one-line description of the video]. Changing anything after approval sends the post back for approval.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; align-items: center">
+<a href="NewPost.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 10px; border: 1px solid #D4D4D8; color: #18181B; font-size: 15px; font-weight: 500; text-decoration: none">Send back to creator</a>
+<a href="Calendar.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 24px; border-radius: 10px; background: #2563EB; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none">Approve and schedule</a>
+</div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

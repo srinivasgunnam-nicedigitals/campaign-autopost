@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#18181B;background:#F7F7F5}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 860px; background: #F7F7F5">
+<nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; background: #FFFFFF; border-right: 1px solid #E4E4E7; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<button type="button" aria-label="Switch brand" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px; margin-bottom: 16px; border: 1px solid #E4E4E7; border-radius: 10px; background: #FAFAFA; font: inherit; font-size: 14px; font-weight: 600; color: #18181B; cursor: pointer"><span style="display: flex; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; border-radius: 8px; background: #DBEAFE; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-size: 13px">A</span>Brand A</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+<a href="Main.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Home</a>
+<a href="NewPost.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">New post</a>
+<a href="Review.dc.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Review<span style="font-size: 12px; font-weight: 600; background: #FEF3C7; color: #92400E; border-radius: 999px; padding: 2px 8px">3</span></a>
+<a href="Calendar.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; font-size: 14px; font-weight: 600; text-decoration: none">Calendar</a>
+<a href="Inbox.dc.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Inbox<span style="font-size: 12px; font-weight: 600; background: #DBEAFE; color: #1D4ED8; border-radius: 999px; padding: 2px 8px">4</span></a>
+<a href="Settings.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Settings</a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em">Calendar</h1>
+<p style="margin: 0; font-size: 14px; color: #52525B">Drag a post to another time to move it. It stays approved.</p>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<button type="button" aria-label="Previous week" style="width: 44px; height: 44px; border: 1px solid #D4D4D8; border-radius: 10px; background: #FFFFFF; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#18181B" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg></button>
+<span style="font-size: 15px; font-weight: 600; padding: 0 8px">This week</span>
+<button type="button" aria-label="Next week" style="width: 44px; height: 44px; border: 1px solid #D4D4D8; border-radius: 10px; background: #FFFFFF; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#18181B" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: #3F3F46">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #2563EB"></span>Scheduled</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #D97706"></span>Waiting for approval</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #16A34A"></span>Posted</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #DC2626"></span>Failed, retrying</span>
+</div>
+<div style="overflow-x: auto; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 14px">
+<div style="display: grid; grid-template-columns: repeat(7, minmax(120px, 1fr)); min-width: 840px">
+<div style="padding: 12px; border-right: 1px solid #F4F4F5; border-bottom: 1px solid #E4E4E7; font-size: 13px; font-weight: 600">Mon</div>
+<div style="padding: 12px; border-right: 1px solid #F4F4F5; border-bottom: 1px solid #E4E4E7; font-size: 13px; font-weight: 600">Tue</div>
+<div style="padding: 12px; border-right: 1px solid #F4F4F5; border-bottom: 1px solid #E4E4E7; font-size: 13px; font-weight: 600; color: #1D4ED8">Wed · today</div>
+<div style="padding: 12px; border-right: 1px solid #F4F4F5; border-bottom: 1px solid #E4E4E7; font-size: 13px; font-weight: 600">Thu</div>
+<div style="padding: 12px; border-right: 1px solid #F4F4F5; border-bottom: 1px solid #E4E4E7; font-size: 13px; font-weight: 600">Fri</div>
+<div style="padding: 12px; border-right: 1px solid #F4F4F5; border-bottom: 1px solid #E4E4E7; font-size: 13px; font-weight: 600">Sat</div>
+<div style="padding: 12px; border-bottom: 1px solid #E4E4E7; font-size: 13px; font-weight: 600">Sun</div>
+<div style="min-height: 440px; padding: 8px; border-right: 1px solid #F4F4F5; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 8px 10px; border-radius: 8px; background: #F0FDF4; border-left: 0; box-shadow: inset 3px 0 0 #16A34A; font-size: 12px; line-height: 1.4"><strong>10:00 am</strong><br>[Post title]<br><span style="color: #52525B">IG · FB</span></div>
+</div>
+<div style="min-height: 440px; padding: 8px; border-right: 1px solid #F4F4F5; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 8px 10px; border-radius: 8px; background: #F0FDF4; box-shadow: inset 3px 0 0 #16A34A; font-size: 12px; line-height: 1.4"><strong>11:00 am</strong><br>[Post title]<br><span style="color: #52525B">IG</span></div>
+<div style="padding: 8px 10px; border-radius: 8px; background: #F0FDF4; box-shadow: inset 3px 0 0 #16A34A; font-size: 12px; line-height: 1.4"><strong>6:30 pm</strong><br>[Post title]<br><span style="color: #52525B">IG · FB</span></div>
+</div>
+<div style="min-height: 440px; padding: 8px; border-right: 1px solid #F4F4F5; background: #FAFCFF; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 8px 10px; border-radius: 8px; background: #F0FDF4; box-shadow: inset 3px 0 0 #16A34A; font-size: 12px; line-height: 1.4"><strong>10:00 am</strong><br>[Post title]<br><span style="color: #52525B">FB</span></div>
+<div style="padding: 8px 10px; border-radius: 8px; background: #FEF2F2; box-shadow: inset 3px 0 0 #DC2626; font-size: 12px; line-height: 1.4"><strong>1:30 pm</strong><br>[Post title]<br><span style="color: #991B1B">Failed, retrying at 1:45</span></div>
+<div style="padding: 8px 10px; border-radius: 8px; background: #EFF6FF; box-shadow: inset 3px 0 0 #2563EB; font-size: 12px; line-height: 1.4"><strong>7:00 pm</strong><br>[Post title]<br><span style="color: #52525B">IG · FB</span></div>
+</div>
+<div style="min-height: 440px; padding: 8px; border-right: 1px solid #F4F4F5; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 8px 10px; border-radius: 8px; background: #FFFBEB; box-shadow: inset 3px 0 0 #D97706; font-size: 12px; line-height: 1.4"><strong>6:30 pm</strong><br>[Campaign] Reel<br><span style="color: #92400E">Waiting for approval</span></div>
+</div>
+<div style="min-height: 440px; padding: 8px; border-right: 1px solid #F4F4F5; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 8px 10px; border-radius: 8px; background: #FFFBEB; box-shadow: inset 3px 0 0 #D97706; font-size: 12px; line-height: 1.4"><strong>10:00 am</strong><br>[Campaign] WhatsApp<br><span style="color: #92400E">Waiting for approval</span></div>
+<div style="padding: 8px 10px; border-radius: 8px; background: #EFF6FF; box-shadow: inset 3px 0 0 #2563EB; font-size: 12px; line-height: 1.4"><strong>5:00 pm</strong><br>[Post title]<br><span style="color: #52525B">IG</span></div>
+</div>
+<div style="min-height: 440px; padding: 8px; border-right: 1px solid #F4F4F5; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 8px 10px; border-radius: 8px; background: #FFFBEB; box-shadow: inset 3px 0 0 #D97706; font-size: 12px; line-height: 1.4"><strong>11:00 am</strong><br>[Campaign] Carousel<br><span style="color: #92400E">Waiting for approval</span></div>
+<div style="padding: 8px 10px; border-radius: 8px; background: #EFF6FF; box-shadow: inset 3px 0 0 #2563EB; font-size: 12px; line-height: 1.4"><strong>12:00 pm</strong><br>[Post title]<br><span style="color: #52525B">IG · FB</span></div>
+</div>
+<div style="min-height: 440px; padding: 8px; display: flex; flex-direction: column; gap: 8px"></div>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

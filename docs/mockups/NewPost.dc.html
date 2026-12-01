@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New post</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#18181B;background:#F7F7F5}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 860px; background: #F7F7F5">
+<nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; background: #FFFFFF; border-right: 1px solid #E4E4E7; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<button type="button" aria-label="Switch brand" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 8px 12px; margin-bottom: 16px; border: 1px solid #E4E4E7; border-radius: 10px; background: #FAFAFA; font: inherit; font-size: 14px; font-weight: 600; color: #18181B; cursor: pointer"><span style="display: flex; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; border-radius: 8px; background: #DBEAFE; color: #1D4ED8; display: flex; align-items: center; justify-content: center; font-size: 13px">A</span>Brand A</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+<a href="Main.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Home</a>
+<a href="NewPost.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #EFF6FF; color: #1D4ED8; font-size: 14px; font-weight: 600; text-decoration: none">New post</a>
+<a href="Review.dc.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Review<span style="font-size: 12px; font-weight: 600; background: #FEF3C7; color: #92400E; border-radius: 999px; padding: 2px 8px">3</span></a>
+<a href="Calendar.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Calendar</a>
+<a href="Inbox.dc.html" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Inbox<span style="font-size: 12px; font-weight: 600; background: #DBEAFE; color: #1D4ED8; border-radius: 999px; padding: 2px 8px">4</span></a>
+<a href="Settings.dc.html" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #3F3F46; font-size: 14px; text-decoration: none">Settings</a>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 920px">
+<header style="display: flex; flex-direction: column; gap: 16px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em">New post</h1>
+<ol aria-label="Steps" style="margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px">
+<li style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #2563EB; color: #FFFFFF; font-weight: 600">1 Upload</li>
+<li style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #F4F4F5; color: #52525B">2 Check</li>
+<li style="display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #F4F4F5; color: #52525B">3 Schedule</li>
+</ol>
+</header>
+<section aria-labelledby="media" style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<h2 id="media" style="margin: 0; font-size: 16px; font-weight: 600">Photos or video</h2>
+<label for="upload" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 160px; border: 2px dashed #D4D4D8; border-radius: 12px; background: #FAFAFA; color: #52525B; font-size: 14px; cursor: pointer; text-align: center; padding: 16px">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+<span style="font-weight: 600; color: #18181B">Drop files here or choose from your computer</span>
+<span>One image, up to 10 for a carousel, or one video for a Reel</span>
+<input id="upload" type="file" multiple style="position: absolute; width: 1px; height: 1px; opacity: 0">
+</label>
+</section>
+<section aria-labelledby="about" style="background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<h2 id="about" style="margin: 0; font-size: 16px; font-weight: 600">What is this post about?</h2>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="campaign" style="font-size: 14px; font-weight: 500">Campaign</label>
+<button id="campaign" type="button" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; border: 1px solid #D4D4D8; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 14px; color: #18181B; cursor: pointer">[Campaign name]<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52525B" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+<span style="font-size: 13px; color: #52525B">The campaign holds the offer, audience, link and hashtags the AI uses.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="note" style="font-size: 14px; font-weight: 500">Anything special about this post? (optional)</label>
+<textarea id="note" rows="3" placeholder="For example: mention free delivery this weekend" style="padding: 10px 14px; border: 1px solid #D4D4D8; border-radius: 10px; font: inherit; font-size: 14px; resize: vertical"></textarea>
+</div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-size: 14px; font-weight: 500; margin-bottom: 8px">Where should it go?</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #BFDBFE; background: #EFF6FF; border-radius: 10px; font-size: 14px"><input type="checkbox" checked> Instagram</label>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #BFDBFE; background: #EFF6FF; border-radius: 10px; font-size: 14px"><input type="checkbox" checked> Facebook</label>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid #E4E4E7; border-radius: 10px; font-size: 14px"><input type="checkbox"> WhatsApp</label>
+</div>
+</fieldset>
+</section>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<a href="Main.dc.html" style="font-size: 14px; color: #52525B">Cancel</a>
+<a href="Review.dc.html" style="display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 24px; border-radius: 10px; background: #2563EB; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none">Write drafts with AI</a>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
