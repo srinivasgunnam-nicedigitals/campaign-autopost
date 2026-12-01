@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@cap/shared": "workspace:*",
+    "@radix-ui/react-dropdown-menu": "^2.2.1",
     "@radix-ui/react-label": "^2.1.17",
     "@radix-ui/react-slot": "^1.5.0",
     "class-variance-authority": "^0.7.1",
@@ -23,6 +24,8 @@
     "tailwind-merge": "^3.7.2"
   },
   "devDependencies": {
+    "@cap/db": "workspace:*",
+    "@node-rs/argon2": "^2.2.2",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",

@@ -1,0 +1,45 @@
+import type { Me, WorkspaceSummary } from '@cap/shared';
+import { cookies } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
+import { cache } from 'react';
+import { readError } from './api';
+
+// Server components only (next/headers throws anywhere else). They call the API directly on its
+// internal address, so they cannot lean on the browser sending the cookie: the session is
+// forwarded by hand, and nothing else from the incoming request is.
+const SESSION_COOKIE = 'sid';
+const apiUrl = (process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000').replace(/\/+$/, '');
+
+export async function serverApi<T>(path: `/api/${string}`): Promise<T> {
+  const sid = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!sid) redirect('/login');
+  const res = await fetch(`${apiUrl}${path}`, {
+    headers: { cookie: `${SESSION_COOKIE}=${encodeURIComponent(sid)}` },
+    cache: 'no-store',
+  });
+  // The cookie was there (middleware let us in) but the API no longer accepts it.
+  if (res.status === 401) redirect('/login');
+  const text = await res.text();
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+  if (!res.ok) throw readError(res.status, body);
+  return body as T;
+}
+
+/** The signed-in person, fetched once per request however many components ask. */
+export const getMe = cache(() => serverApi<Me>('/api/me'));
+
+/**
+ * The brand at `slug`, from the brands /api/me says this person can see. A brand they are not in
+ * and one that does not exist look the same: the 404 page, so a slug never confirms a brand.
+ */
+export async function getWorkspace(slug: string): Promise<WorkspaceSummary> {
+  const me = await getMe();
+  const workspace = me.workspaces.find((w) => w.slug === slug);
+  if (!workspace) notFound();
+  return workspace;
+}

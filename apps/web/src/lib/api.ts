@@ -13,7 +13,7 @@ export class ApiError extends Error {
 
 const FALLBACK = 'Something went wrong on our side. Please try again.';
 
-function readError(status: number, body: unknown): ApiError {
+export function readError(status: number, body: unknown): ApiError {
   const error = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error;
   if (error && typeof error.code === 'string' && typeof error.message === 'string') {
     return new ApiError(status, error.code, error.message);

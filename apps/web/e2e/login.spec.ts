@@ -5,6 +5,10 @@ import { expect, test } from '@playwright/test';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 
+// `/` opens the first brand's Home, or an empty state when the Owner can see no brand yet (a
+// fresh database), so "home" is either URL.
+const HOME = /\/(w\/[^/]+\/home)?$/;
+
 /** Mints an Owner invite with the real CLI and returns its path (/invite/<token>). */
 function createOwnerInvite(email: string): string {
   const out = execSync(`pnpm -s owner:create --email ${email}`, {
@@ -30,7 +34,7 @@ test('owner invite, log out, log in, wrong password', async ({ page, baseURL }) 
   await page.getByLabel('Choose a password').fill(password);
   await page.getByRole('button', { name: 'Accept invite' }).click();
 
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(HOME);
   await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
 
   // The link is single-use.
@@ -65,7 +69,8 @@ test('owner invite, log out, log in, wrong password', async ({ page, baseURL }) 
   await page.getByLabel('Email').fill(email.toUpperCase());
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page).toHaveURL(new URL('/', baseURL).href);
+  await expect(page).toHaveURL(HOME);
+  expect(new URL(page.url()).origin).toBe(new URL(baseURL ?? '').origin);
   await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
 });
 
