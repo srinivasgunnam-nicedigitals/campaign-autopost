@@ -10,6 +10,7 @@ import {
   resolveSession,
   SESSION_COOKIE,
 } from '../auth/sessions.js';
+import { safeError } from '../plugins/errors.js';
 import { forbidden, notFound, requireWorkspace, type WorkspaceRow } from '../workspaces/guard.js';
 import {
   AlreadyMemberError,
@@ -54,7 +55,8 @@ export async function inviteRoutes(app: FastifyInstance): Promise<void> {
       await app.deps.queue.enqueue(job);
       return true;
     } catch (err) {
-      req.log.error({ err }, 'could not enqueue invite email');
+      // safeError: a Redis error can carry the command's arguments, and the job holds the link.
+      req.log.error({ err: safeError(err) }, 'could not enqueue invite email');
       return false;
     }
   }

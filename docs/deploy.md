@@ -88,7 +88,6 @@ password manager: **losing `TOKEN_ENC_KEY` means the Owner has to reconnect Meta
 | Setting | Generate with |
 |---|---|
 | `POSTGRES_PASSWORD` | `openssl rand -hex 24` |
-| `SESSION_SECRET` | `openssl rand -base64 48` |
 | `TOKEN_ENC_KEY` | `openssl rand -base64 32` |
 | `S3_ACCESS_KEY` | `openssl rand -hex 12` |
 | `S3_SECRET_KEY` | `openssl rand -hex 24` |
@@ -102,8 +101,8 @@ Then set the rest:
 - `META_GRAPH_VERSION`, `META_BUSINESS_ID`: as used during setup (Task 0).
 - `BACKUP_REMOTE`: set in step 6. Leave the placeholder for now.
 
-The placeholders for `SESSION_SECRET` and `TOKEN_ENC_KEY` are deliberately invalid: if one is
-left unchanged, the API refuses to start and its log names the setting.
+The placeholder for `TOKEN_ENC_KEY` is deliberately invalid: if it is left unchanged, the API
+refuses to start and its log names the setting.
 
 To save typing, define this alias in each shell session on the VPS. Every command below uses it:
 

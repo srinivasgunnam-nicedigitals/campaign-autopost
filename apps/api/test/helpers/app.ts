@@ -6,7 +6,6 @@ import { loadEnv } from '../../src/env.js';
 export const testEnvSource = {
   DATABASE_URL: 'postgres://unused@localhost/unused',
   REDIS_URL: 'redis://localhost:6379',
-  SESSION_SECRET: 'test-session-secret-test-session-secret',
   TOKEN_ENC_KEY: Buffer.alloc(32, 1).toString('base64'),
   APP_URL: 'http://localhost:3000',
   S3_ENDPOINT: 'http://localhost:9000',

@@ -7,6 +7,44 @@ export interface ErrorBody {
 
 const body = (code: string, message: string): ErrorBody => ({ error: { code, message } });
 
+const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+
+/**
+ * What a 500 may log. A failed drizzle query's message, `params` and stack header carry the bound
+ * values (password hashes, token ciphertext, emails), and Postgres's own `detail` and message
+ * echo them too ("Key (email)=(…) already exists"). So a query error logs its SQL text and the
+ * database's error code and names, never a message; any other error keeps its message.
+ */
+export function safeError(err: unknown): Record<string, unknown> {
+  if (!(err instanceof Error)) return { type: typeof err };
+  const e = err as Error & Record<string, unknown>;
+  const isQuery = typeof e.query === 'string' && Array.isArray(e.params);
+  const cause = (isQuery ? e.cause : e) as Record<string, unknown> | undefined;
+  // postgres.js errors carry a five-character SQLSTATE and a severity.
+  const isPg = (v: Record<string, unknown> | undefined) =>
+    typeof v?.code === 'string' && /^[0-9A-Z]{5}$/.test(v.code) && typeof v.severity === 'string';
+  const pg = isPg(cause) ? cause : undefined;
+  // DrizzleQueryError leaves name as 'Error'; its class name says more.
+  const out: Record<string, unknown> = { type: e.name === 'Error' ? e.constructor.name : e.name };
+  if (isQuery) out.sql = e.query;
+  if (pg) {
+    out.code = pg.code;
+    out.constraint = str(pg.constraint_name);
+    out.table = str(pg.table_name);
+    out.column = str(pg.column_name);
+  } else if (isQuery) {
+    out.code = str((cause as { code?: unknown } | undefined)?.code);
+    out.causeType = cause instanceof Error ? cause.name : undefined;
+  } else {
+    out.message = e.message;
+    out.code = str(e.code);
+  }
+  // The stack's first lines repeat the message; keep only the frames.
+  const frames = e.stack?.indexOf('\n    at ') ?? -1;
+  if (frames >= 0) out.stack = e.stack?.slice(frames + 1);
+  return out;
+}
+
 export function errorsPlugin(app: FastifyInstance): void {
   app.setNotFoundHandler((_req, reply) => {
     reply.status(404).send(body('not_found', 'That page or action does not exist.'));
@@ -43,7 +81,7 @@ export function errorsPlugin(app: FastifyInstance): void {
       }
       return reply.status(status).send(body(err.code?.toLowerCase() ?? 'bad_request', err.message));
     }
-    req.log.error({ err }, 'unhandled error');
+    req.log.error({ err: safeError(err) }, 'unhandled error');
     return reply
       .status(500)
       .send(body('internal_error', 'Something went wrong on our side. Please try again.'));

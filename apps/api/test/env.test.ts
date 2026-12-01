@@ -4,7 +4,6 @@ import { loadEnv } from '../src/env.js';
 const valid = {
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
-  SESSION_SECRET: 'x'.repeat(32),
   TOKEN_ENC_KEY: Buffer.alloc(32, 1).toString('base64'),
   APP_URL: 'http://localhost:3000',
   S3_ENDPOINT: 'http://minio:9000',
@@ -21,6 +20,11 @@ const valid = {
 describe('loadEnv', () => {
   it('throws naming DATABASE_URL when env is empty', () => {
     expect(() => loadEnv({})).toThrow(/DATABASE_URL/);
+  });
+
+  it('needs no SESSION_SECRET: sessions are random tokens, and cookies are not signed', () => {
+    expect(() => loadEnv(valid)).not.toThrow();
+    expect(loadEnv(valid)).not.toHaveProperty('SESSION_SECRET');
   });
 
   it('defaults META_GRAPH_BASE_URL', () => {

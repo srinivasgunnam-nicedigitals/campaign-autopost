@@ -7,7 +7,6 @@ async function app() {
   const env = loadEnv({
     DATABASE_URL: 'postgres://u:p@localhost:5432/db',
     REDIS_URL: 'redis://localhost:6379',
-    SESSION_SECRET: 'x'.repeat(32),
     TOKEN_ENC_KEY: Buffer.alloc(32, 1).toString('base64'),
     APP_URL: 'http://localhost:3000',
     S3_ENDPOINT: 'http://minio:9000',

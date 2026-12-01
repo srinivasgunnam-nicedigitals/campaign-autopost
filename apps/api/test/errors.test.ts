@@ -1,8 +1,14 @@
+import { DrizzleQueryError } from '@cap/db';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { buildApp } from '../src/app.js';
 import { loadEnv } from '../src/env.js';
 import { testEnvSource } from './helpers/app.js';
+
+function must<T>(v: T | undefined | null): T {
+  if (v === undefined || v === null) throw new Error('expected a value');
+  return v;
+}
 
 async function app(extra: { logStream?: { write(c: string): void } } = {}) {
   return buildApp({
@@ -87,5 +93,47 @@ describe('log redaction', () => {
     expect(res.statusCode).toBe(413);
     expect(res.json().error.code).toBe('payload_too_large');
     await a.close();
+  });
+
+  it('logs a failed query without its bound parameters or the values Postgres echoes', async () => {
+    const lines: string[] = [];
+    const a = await app({ logStream: { write: (c) => void lines.push(c) } });
+    const HASH = '$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHQ$aGFzaGhhc2g';
+    const CIPHER = 'iv-abc:tag-def:cipher-ghi';
+    const EMAIL = 'asha@brand.example';
+    // What postgres.js throws: the values ride in detail, and in query/parameters (non-enumerable
+    // unless debug, but set here as enumerable to be sure they are never read).
+    const pg = Object.assign(new Error('duplicate key value violates unique constraint "x"'), {
+      name: 'PostgresError',
+      severity: 'ERROR',
+      code: '23505',
+      detail: `Key (lower(email))=(${EMAIL}) already exists.`,
+      constraint_name: 'users_email_lower_unique',
+      table_name: 'users',
+      parameters: [EMAIL, HASH],
+    });
+    a.get('/api/boom', async () => {
+      throw new DrizzleQueryError(
+        'insert into "users" ("email", "password_hash", "token_enc") values ($1, $2, $3)',
+        [EMAIL, HASH, CIPHER],
+        pg,
+      );
+    });
+    const res = await a.inject({ method: 'GET', url: '/api/boom' });
+    expect(res.statusCode).toBe(500);
+    expect(res.json().error.code).toBe('internal_error');
+    await a.close();
+    const out = lines.join('');
+    for (const leaked of [HASH, CIPHER, EMAIL, 'argon2id', 'cipher-ghi']) {
+      expect(out).not.toContain(leaked);
+    }
+    const logged = JSON.parse(must(lines.find((l) => l.includes('unhandled error'))));
+    expect(logged.err).toMatchObject({
+      type: 'DrizzleQueryError',
+      sql: 'insert into "users" ("email", "password_hash", "token_enc") values ($1, $2, $3)',
+      code: '23505',
+      constraint: 'users_email_lower_unique',
+      table: 'users',
+    });
   });
 });

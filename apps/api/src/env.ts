@@ -8,7 +8,6 @@ const schema = z.object({
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   DATABASE_URL: nonEmpty,
   REDIS_URL: nonEmpty,
-  SESSION_SECRET: z.string().min(32, 'must be at least 32 characters'),
   // Never echo the value: the message only states the rule.
   TOKEN_ENC_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, {
     message: 'must be base64 that decodes to exactly 32 bytes',
