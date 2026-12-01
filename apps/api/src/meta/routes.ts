@@ -7,7 +7,7 @@ import { recordAudit } from '../audit.js';
 import { decryptToken, encryptToken, TokenKeyError } from '../crypto/tokens.js';
 import { forbidden, requireWorkspace, type WorkspaceRow } from '../workspaces/guard.js';
 import { CHECK_MESSAGES, checkWorkspace } from './check.js';
-import { getConnection, saveConnection } from './connection.js';
+import { connectedAt, getConnection, saveConnection } from './connection.js';
 import { type Asset, discoverAssets } from './discover.js';
 import { GraphError } from './graph.js';
 
@@ -105,6 +105,14 @@ export async function metaRoutes(app: FastifyInstance): Promise<void> {
       return { label, connectedAt: now().toISOString() };
     },
   );
+
+  // Status only: the key, encrypted or not, never leaves the server.
+  r.get('/meta/connection', { preHandler: [app.requireUser, requireOwner] }, async () => {
+    const conn = await getConnection(app.db);
+    if (!conn) return { connected: false };
+    const at = await connectedAt(app.db, conn);
+    return { connected: true, label: conn.label, connectedAt: at.toISOString() };
+  });
 
   r.get('/meta/assets', { preHandler: [app.requireUser, requireOwner] }, async (req, reply) => {
     const found = await discover(req, reply);

@@ -1,4 +1,4 @@
-import { asc, type Db, eq, schema, sql } from '@cap/db';
+import { and, asc, type Db, desc, eq, schema, sql } from '@cap/db';
 import type { recordAudit } from '../audit.js';
 import { encryptToken } from '../crypto/tokens.js';
 
@@ -12,6 +12,20 @@ export async function getConnection(db: Db): Promise<ConnectionRow | null> {
     .orderBy(asc(schema.metaConnections.createdAt))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * When the current key was saved. The row is updated in place on a reconnect, so its createdAt
+ * is the first connect; the latest `meta.connect` audit entry is the key's own save time.
+ */
+export async function connectedAt(db: Db, conn: ConnectionRow): Promise<Date> {
+  const [last] = await db
+    .select({ at: schema.auditLog.createdAt })
+    .from(schema.auditLog)
+    .where(and(eq(schema.auditLog.action, 'meta.connect'), eq(schema.auditLog.targetId, conn.id)))
+    .orderBy(desc(schema.auditLog.createdAt))
+    .limit(1);
+  return last?.at ?? conn.createdAt;
 }
 
 /**
