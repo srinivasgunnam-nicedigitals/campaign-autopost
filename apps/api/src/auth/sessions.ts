@@ -3,6 +3,13 @@ import { type Db, eq, schema } from '@cap/db';
 
 export const SESSION_COOKIE = 'sid';
 export const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
+/**
+ * The cookie lives as long as browsers allow (400 days) and never moves. The session row's
+ * expiresAt (30 days, sliding) is the only expiry that counts: most page loads reach the API
+ * through the web's server, which cannot pass a re-issued cookie back to the browser, so a
+ * cookie that carried the 30 days would log daily users out on day 30.
+ */
+export const SESSION_COOKIE_MAX_AGE_S = 400 * 24 * 3600;
 const REFRESH_AFTER_MS = 3600 * 1000;
 
 export interface SessionUser {
@@ -37,7 +44,7 @@ export async function resolveSession(
   db: Db,
   token: string,
   now: Date = new Date(),
-): Promise<{ user: SessionUser; expiresAt: Date; refreshed: boolean } | null> {
+): Promise<{ user: SessionUser } | null> {
   const [row] = await db
     .select({
       sessionId: schema.sessions.id,
@@ -58,24 +65,21 @@ export async function resolveSession(
     return null;
   }
   if (row.disabledAt) return null;
-  let expiresAt = row.expiresAt;
-  let refreshed = false;
   if (now.getTime() - row.lastSeenAt.getTime() >= REFRESH_AFTER_MS) {
-    expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
-    refreshed = true;
     await db
       .update(schema.sessions)
-      .set({ lastSeenAt: now, expiresAt })
+      .set({ lastSeenAt: now, expiresAt: new Date(now.getTime() + SESSION_TTL_MS) })
       .where(eq(schema.sessions.id, row.sessionId));
   }
-  return {
-    user: { id: row.id, email: row.email, name: row.name, isOwner: row.isOwner },
-    expiresAt,
-    refreshed,
-  };
+  return { user: { id: row.id, email: row.email, name: row.name, isOwner: row.isOwner } };
 }
 
-/** One definition of the cookie attributes, shared by login, sliding refresh and logout. */
+/** One definition of the cookie attributes, shared by login, invite acceptance and logout. */
 export function sessionCookieOptions(secure: boolean) {
   return { httpOnly: true, secure, sameSite: 'lax' as const, path: '/' };
+}
+
+/** Attributes for setting a new session cookie: the shared ones plus the fixed lifetime. */
+export function newSessionCookieOptions(secure: boolean) {
+  return { ...sessionCookieOptions(secure), maxAge: SESSION_COOKIE_MAX_AGE_S };
 }

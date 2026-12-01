@@ -6,6 +6,7 @@ import { hashPassword, verifyPassword } from './password.js';
 import {
   createSession,
   deleteSession,
+  newSessionCookieOptions,
   SESSION_COOKIE,
   type SessionUser,
   sessionCookieOptions,
@@ -19,7 +20,8 @@ const dummyHash = hashPassword('not-a-real-password');
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const now = () => (app.deps.now ?? (() => new Date()))();
-  const cookieOpts = sessionCookieOptions(app.deps.env.NODE_ENV === 'production');
+  const secure = app.deps.env.NODE_ENV === 'production';
+  const cookieOpts = sessionCookieOptions(secure);
 
   const unauthorized = (reply: FastifyReply) =>
     reply.status(401).send({ error: { code: 'invalid_credentials', message: WRONG } });
@@ -96,8 +98,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       else await verifyPassword(await dummyHash, password);
       if (!user || !ok || user.disabledAt) return unauthorized(reply);
 
-      const { token, expiresAt } = await createSession(app.db, user.id, now());
-      reply.setCookie(SESSION_COOKIE, token, { ...cookieOpts, expires: expiresAt });
+      const { token } = await createSession(app.db, user.id, now());
+      reply.setCookie(SESSION_COOKIE, token, newSessionCookieOptions(secure));
       return buildMe(user);
     },
   );

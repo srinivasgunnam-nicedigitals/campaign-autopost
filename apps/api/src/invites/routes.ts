@@ -6,9 +6,9 @@ import { recordAudit } from '../audit.js';
 import { hashPassword } from '../auth/password.js';
 import {
   createSession,
+  newSessionCookieOptions,
   resolveSession,
   SESSION_COOKIE,
-  sessionCookieOptions,
 } from '../auth/sessions.js';
 import { forbidden, notFound, requireWorkspace, type WorkspaceRow } from '../workspaces/guard.js';
 import {
@@ -175,10 +175,11 @@ export async function inviteRoutes(app: FastifyInstance): Promise<void> {
         });
         if (result.isNewUser) {
           const created = await createSession(app.db, result.userId, now());
-          reply.setCookie(SESSION_COOKIE, created.token, {
-            ...sessionCookieOptions(app.deps.env.NODE_ENV === 'production'),
-            expires: created.expiresAt,
-          });
+          reply.setCookie(
+            SESSION_COOKIE,
+            created.token,
+            newSessionCookieOptions(app.deps.env.NODE_ENV === 'production'),
+          );
         }
         return {
           email: result.email,

@@ -194,7 +194,9 @@ describe('looking up and accepting', () => {
     const body = { name: 'Fresh', password: 'a-long-password' };
     const res = await anon('POST', `/api/invites/${token}/accept`, body);
     expect(res.statusCode).toBe(200);
-    const sid = must(res.cookies.find((c) => c.name === 'sid')).value;
+    const cookie = must(res.cookies.find((c) => c.name === 'sid'));
+    expect(cookie.maxAge).toBe(400 * 24 * 3600);
+    const sid = cookie.value;
     const me = await t.app.inject({ method: 'GET', url: '/api/me', cookies: { sid } });
     expect(me.json().email).toBe('fresh@example.com');
     expect(me.json().workspaces.map((w: { slug: string }) => w.slug)).toContain('alpha');

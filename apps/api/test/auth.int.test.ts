@@ -1,4 +1,4 @@
-import { schema } from '@cap/db';
+import { eq, schema } from '@cap/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/auth/password.js';
 import { loadEnv } from '../src/env.js';
@@ -143,6 +143,14 @@ describe('auth', () => {
     expect((await me(sid)).statusCode).toBe(401);
   });
 
+  it('gives the cookie a fixed 400-day lifetime, so the server expiry alone decides', async () => {
+    const res = await login('maya@example.com', 'correct horse');
+    const cookie = must(res.cookies.find((c) => c.name === 'sid'));
+    expect(cookie.maxAge).toBe(400 * 24 * 3600);
+    expect(cookie.httpOnly).toBe(true);
+    expect(cookie.sameSite).toBe('Lax');
+  });
+
   it('rejects an expired session', async () => {
     const sid = sidOf(await login('maya@example.com', 'correct horse'));
     expect((await me(sid)).statusCode).toBe(200);
@@ -155,7 +163,19 @@ describe('auth', () => {
     }
   });
 
-  it('slides the expiry forward, at most once an hour', async () => {
+  it('rejects a session whose stored expiry has passed while the cookie is still held', async () => {
+    const sid = sidOf(await login('maya@example.com', 'correct horse'));
+    // Expire it server-side only: the browser cookie (400 days) would still be sent.
+    await t.db
+      .update(schema.sessions)
+      .set({ expiresAt: new Date(clock.getTime() - 1000) })
+      .where(eq(schema.sessions.userId, userId));
+    const res = await me(sid);
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error.code).toBe('unauthenticated');
+  });
+
+  it('slides the stored expiry forward on activity, at most once an hour', async () => {
     const saved = clock;
     const sid = sidOf(await login('maya@example.com', 'correct horse'));
     const read = async () => {
@@ -172,10 +192,13 @@ describe('auth', () => {
     expect((await read()).expiresAt.getTime()).toBe(first.getTime());
     clock = new Date(saved.getTime() + 2 * 3600 * 1000);
     const refreshed = await me(sid);
-    const reissued = refreshed.cookies.find((c) => c.name === 'sid');
-    expect(reissued?.value).toBe(sid);
-    expect(reissued?.expires?.getTime()).toBe(clock.getTime() + 30 * 24 * 3600 * 1000);
-    expect((await read()).expiresAt.getTime()).toBeGreaterThan(first.getTime());
+    expect(refreshed.statusCode).toBe(200);
+    // The cookie outlives the session, so nothing needs re-issuing.
+    expect(refreshed.cookies.find((c) => c.name === 'sid')).toBeUndefined();
+    expect((await read()).expiresAt.getTime()).toBe(clock.getTime() + 30 * 24 * 3600 * 1000);
+    // Past the login-time expiry, alive only because activity slid it.
+    clock = new Date(saved.getTime() + (30 * 24 + 1) * 3600 * 1000);
+    expect((await me(sid)).statusCode).toBe(200);
     clock = saved;
   });
 
