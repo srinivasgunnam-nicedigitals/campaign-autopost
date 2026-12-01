@@ -1,21 +1,24 @@
 import { createDb } from '@cap/db';
 import { buildApp } from './app.js';
 import { loadEnv } from './env.js';
+import { createEmailQueue } from './queue.js';
 
 const env = loadEnv();
 const db = createDb(env.DATABASE_URL);
+const queue = createEmailQueue(env.REDIS_URL);
 
-// Real queue, Graph client and storage arrive with their own tasks.
+// Graph client and storage arrive with their own tasks.
 const app = await buildApp({
   env,
   db,
-  queue: { enqueue: async () => {} },
+  queue,
   graph: {},
   storage: {},
 });
 
 const shutdown = async () => {
   await app.close();
+  await queue.close();
   await db.$client.end();
   process.exit(0);
 };

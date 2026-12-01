@@ -1,11 +1,12 @@
 import type { Db } from '@cap/db';
+import type { EmailJob } from '@cap/shared';
 import type { recordAudit } from './audit.js';
 import type { Env } from './env.js';
 
-// Placeholders: later tasks fill these in and refine them in place.
 export interface EmailQueue {
-  enqueue(job: unknown): Promise<void>;
+  enqueue(job: EmailJob): Promise<void>;
 }
+// Placeholders: later tasks fill these in and refine them in place.
 /** Filled in by the Meta Graph client task. */
 // biome-ignore lint/suspicious/noEmptyInterface: placeholder, refined by a later task
 export interface GraphClient {}
