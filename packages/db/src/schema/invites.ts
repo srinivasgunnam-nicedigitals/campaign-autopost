@@ -12,9 +12,8 @@ export const invites = pgTable(
     workspaceId: uuid('workspace_id').references(() => workspaces.id),
     role: text('role'),
     tokenHash: text('token_hash').notNull().unique(),
-    invitedBy: uuid('invited_by')
-      .notNull()
-      .references(() => users.id),
+    // Null for an invite minted by the owner:create command (no signed-in actor yet).
+    invitedBy: uuid('invited_by').references(() => users.id),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     acceptedAt: timestamp('accepted_at', { withTimezone: true }),
     // Set when a newer invite for the same email + brand replaces this one.

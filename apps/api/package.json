@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
     "start": "tsx src/main.ts",
+    "owner:create": "tsx --env-file-if-exists=../../.env src/cli/create-owner.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:integration": "vitest run --passWithNoTests int.test.ts"
   },

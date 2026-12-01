@@ -15,6 +15,13 @@
       "when": 1796123716530,
       "tag": "0001_burly_madripoor",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796123937197,
+      "tag": "0002_melted_thunderball",
+      "breakpoints": true
     }
   ]
 }

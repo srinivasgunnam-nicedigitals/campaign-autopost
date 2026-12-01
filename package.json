@@ -17,6 +17,7 @@
     "docker:up": "docker compose -p cap-dev -f infra/docker-compose.dev.yml up -d",
     "docker:down": "docker compose -p cap-dev -f infra/docker-compose.dev.yml down",
     "db:generate": "pnpm --filter @cap/db db:generate",
+    "owner:create": "pnpm --filter @cap/api owner:create",
     "db:migrate": "pnpm --filter @cap/db db:migrate"
   },
   "devDependencies": {

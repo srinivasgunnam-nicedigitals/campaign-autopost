@@ -23,12 +23,15 @@ export const hashInviteToken = (token: string) => createHash('sha256').update(to
 const emailMatch = (email: string) => sql`lower(${schema.users.email}) = ${email}`;
 
 export interface CreateInviteInput {
-  actorId: string;
+  /** null = a system action (the owner:create command). */
+  actorId: string | null;
   /** null = Owner invite. */
   workspace: { id: string; name: string } | null;
   role: Role | null;
   email: string;
   now: Date;
+  /** Merged into the audit detail, e.g. { via: 'cli' }. */
+  auditExtra?: Record<string, unknown>;
 }
 
 /** Stores a fresh invite (replacing any pending one for the same email + brand) and returns the raw token. */
@@ -37,7 +40,7 @@ export async function createInvite(
   audit: Audit,
   input: CreateInviteInput,
 ): Promise<{ token: string; expiresAt: Date }> {
-  const { actorId, workspace, role, email, now } = input;
+  const { actorId, workspace, role, email, now, auditExtra } = input;
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(now.getTime() + INVITE_TTL_MS);
   // Two simultaneous re-invites both revoke the same old row and then race to insert; the
@@ -103,7 +106,7 @@ export async function createInvite(
         action: 'invite.create',
         targetType: 'invite',
         targetId: row.id,
-        detail: { email, role },
+        detail: { email, role, ...auditExtra },
       });
     });
   }
