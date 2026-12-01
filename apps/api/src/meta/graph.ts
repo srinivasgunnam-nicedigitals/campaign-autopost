@@ -47,6 +47,7 @@ export function createGraphClient(opts: {
     if (opt.body !== undefined) headers['Content-Type'] = 'application/json';
 
     let res: Response;
+    let text: string;
     try {
       res = await fetchImpl(url, {
         method,
@@ -54,12 +55,13 @@ export function createGraphClient(opts: {
         body: opt.body === undefined ? undefined : JSON.stringify(opt.body),
         signal: AbortSignal.timeout(15_000),
       });
+      // The timeout also covers streaming the body, so read it inside the same mapping.
+      text = await res.text();
     } catch {
       // Never forward the underlying message: it can echo request details.
       throw new GraphError('Could not reach Meta', 0, undefined, undefined, 'other');
     }
 
-    const text = await res.text();
     let json: unknown;
     try {
       json = text ? JSON.parse(text) : undefined;
@@ -67,13 +69,15 @@ export function createGraphClient(opts: {
       json = undefined;
     }
 
-    if (!res.ok) {
-      const e = (json as { error?: Record<string, unknown> } | undefined)?.error;
+    const e = (json as { error?: Record<string, unknown> } | undefined)?.error;
+    if (!res.ok || (e && typeof e === 'object')) {
       if (e && typeof e === 'object') {
         const code = typeof e.code === 'number' ? e.code : undefined;
         const subcode = typeof e.error_subcode === 'number' ? e.error_subcode : undefined;
         const message = typeof e.message === 'string' ? e.message : `Meta returned ${res.status}`;
-        throw new GraphError(message, res.status, code, subcode, kindFor(code));
+        // Backstop: Meta should never echo the token, but never forward it if it does.
+        const safe = token ? message.split(token).join('[redacted]') : message;
+        throw new GraphError(safe, res.status, code, subcode, kindFor(code));
       }
       throw new GraphError(
         `Meta returned ${res.status}`,

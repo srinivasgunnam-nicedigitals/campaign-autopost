@@ -83,4 +83,40 @@ describe('graph client', () => {
     expect(err).toMatchObject({ kind: 'other', status: 0 });
     expect((err as Error).message).not.toContain(TOKEN);
   });
+
+  it('body stream failure after headers -> GraphError other, status 0', async () => {
+    const fetchImpl = (async () => {
+      const body = new ReadableStream({
+        start(c) {
+          c.error(new TypeError('terminated'));
+        },
+      });
+      return new Response(body, { status: 200 });
+    }) as unknown as typeof fetch;
+    const err = await createGraphClient({ ...base, fetchImpl })
+      .get('x', TOKEN)
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(GraphError);
+    expect(err).toMatchObject({ kind: 'other', status: 0 });
+  });
+
+  it('redacts the token from forwarded Meta messages', async () => {
+    const { fetchImpl } = fakeFetch(400, {
+      error: { message: `Invalid token ${TOKEN} here`, code: 190 },
+    });
+    const err = await createGraphClient({ ...base, fetchImpl })
+      .get('x', TOKEN)
+      .catch((e) => e);
+    expect((err as Error).message).toBe('Invalid token [redacted] here');
+    expect((err as GraphError).kind).toBe('auth');
+  });
+
+  it('2xx body carrying an error object becomes a GraphError', async () => {
+    const { fetchImpl } = fakeFetch(200, { error: { message: 'denied', code: 200 } });
+    const err = await createGraphClient({ ...base, fetchImpl })
+      .get('x', TOKEN)
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(GraphError);
+    expect(err).toMatchObject({ kind: 'permission', code: 200, status: 200 });
+  });
 });

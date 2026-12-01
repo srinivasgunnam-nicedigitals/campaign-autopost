@@ -34,11 +34,13 @@ describe('token encryption', () => {
     expect(() => decryptToken('a:b:c', key)).toThrow(TokenKeyError);
   });
 
+  it('rejects a truncated auth tag', () => {
+    const [iv, tag, ct] = encryptToken('hello', key).split(':') as [string, string, string];
+    const short = Buffer.from(tag, 'base64').subarray(0, 12).toString('base64');
+    expect(() => decryptToken(`${iv}:${short}:${ct}`, key)).toThrow(TokenKeyError);
+  });
+
   it('error message leaks neither input nor key', () => {
-    try {
-      decryptToken('garbage', key);
-    } catch (e) {
-      expect((e as Error).message).toBe("Stored access key can't be decrypted");
-    }
+    expect(() => decryptToken('garbage', key)).toThrow("Stored access key can't be decrypted");
   });
 });
