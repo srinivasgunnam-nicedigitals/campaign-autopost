@@ -1,0 +1,28 @@
+{
+  "name": "campaign-autopost",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "biome check .",
+    "test": "vitest run --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
+    "test:integration": "vitest run --passWithNoTests int.test.ts",
+    "docker:up": "docker compose -p cap-dev -f infra/docker-compose.dev.yml up -d",
+    "docker:down": "docker compose -p cap-dev -f infra/docker-compose.dev.yml down",
+    "db:generate": "pnpm --filter @cap/db db:generate",
+    "db:migrate": "pnpm --filter @cap/db db:migrate"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

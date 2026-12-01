@@ -1,0 +1,80 @@
+name: cap-dev
+
+# Local dev infrastructure. Every published port is bound to 127.0.0.1 only.
+# Host ports are offset from the defaults so this stack can sit beside others.
+services:
+  postgres:
+    image: postgres:16
+    container_name: cap-dev-postgres
+    environment:
+      POSTGRES_USER: cap
+      POSTGRES_PASSWORD: cap_dev_password
+      POSTGRES_DB: cap
+    ports:
+      - "127.0.0.1:5532:5432"
+    volumes:
+      - cap-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cap -d cap"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: cap-dev-redis
+    ports:
+      - "127.0.0.1:6479:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: bitnamilegacy/minio:latest  # Docker Hub minio/* was withdrawn; frozen mirror, dev only
+    container_name: cap-dev-minio
+    environment:
+      MINIO_ROOT_USER: capdevminio
+      MINIO_ROOT_PASSWORD: capdevminio-secret
+    ports:
+      - "127.0.0.1:9200:9000"
+      - "127.0.0.1:9201:9001"
+    volumes:
+      - cap-minio:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot: creates the `media` bucket, then exits.
+  minio-init:
+    image: bitnamilegacy/minio-client:latest
+    container_name: cap-dev-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        mc alias set local http://minio:9000 capdevminio capdevminio-secret &&
+        mc mb --ignore-existing local/media
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: cap-dev-mailpit
+    ports:
+      - "127.0.0.1:1125:1025"
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  cap-pg:
+  cap-minio:
