@@ -115,10 +115,12 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
       preHandler: [app.requireUser, requireWorkspace('team.manage')],
     },
     async (req, reply) => {
+      const user = req.user;
+      if (!user) return notFound(reply);
       const ws = req.workspace as WorkspaceRow;
       try {
         const found = await changeRole(app.db, audit(), {
-          actorId: req.user?.id ?? '',
+          actorId: user.id,
           workspaceId: ws.id,
           userId: req.params.userId,
           role: req.body.role,
@@ -138,10 +140,12 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
       preHandler: [app.requireUser, requireWorkspace('team.manage')],
     },
     async (req, reply) => {
+      const user = req.user;
+      if (!user) return notFound(reply);
       const ws = req.workspace as WorkspaceRow;
       try {
         const found = await removeMember(app.db, audit(), {
-          actorId: req.user?.id ?? '',
+          actorId: user.id,
           workspaceId: ws.id,
           userId: req.params.userId,
         });

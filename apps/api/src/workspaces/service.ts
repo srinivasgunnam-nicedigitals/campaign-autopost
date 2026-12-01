@@ -14,14 +14,35 @@ export function slugify(name: string): string {
   return s || 'brand';
 }
 
-function isUniqueViolation(err: unknown): boolean {
+export function slugCandidate(base: string, n: number): string {
+  if (n === 1) return base;
+  const suffix = `-${n}`;
+  // Truncating can leave a trailing hyphen; strip it so we never emit `abc--2`.
+  return `${base.slice(0, 60 - suffix.length).replace(/-+$/, '')}${suffix}`;
+}
+
+const SLUG_CONSTRAINT = 'workspaces_slug_unique';
+
+/** True only for a unique violation on the workspaces slug index. */
+function isSlugCollision(err: unknown): boolean {
   let e: unknown = err;
   while (e && typeof e === 'object') {
-    if ((e as { code?: string }).code === '23505') return true;
+    const {
+      code,
+      constraint_name: name,
+      constraint,
+    } = e as {
+      code?: string;
+      constraint_name?: string;
+      constraint?: string;
+    };
+    if (code === '23505') return (name ?? constraint) === SLUG_CONSTRAINT;
     e = (e as { cause?: unknown }).cause;
   }
   return false;
 }
+
+const MAX_SLUG_ATTEMPTS = 20;
 
 /** Creates a workspace with a unique slug; the unique index arbitrates races, we retry on 23505. */
 export async function createWorkspace(db: Db, audit: Audit, actorId: string, name: string) {
@@ -29,10 +50,11 @@ export async function createWorkspace(db: Db, audit: Audit, actorId: string, nam
   const taken = new Set(
     (await db.select({ slug: schema.workspaces.slug }).from(schema.workspaces)).map((r) => r.slug),
   );
+  let attempts = 0;
   for (let n = 1; ; n++) {
-    const suffix = n === 1 ? '' : `-${n}`;
-    const slug = `${base.slice(0, 60 - suffix.length)}${suffix}`;
+    const slug = slugCandidate(base, n);
     if (taken.has(slug)) continue;
+    if (++attempts > MAX_SLUG_ATTEMPTS) throw new Error('could not find a free workspace slug');
     try {
       return await db.transaction(async (tx) => {
         const [ws] = await tx.insert(schema.workspaces).values({ name, slug }).returning();
@@ -48,7 +70,7 @@ export async function createWorkspace(db: Db, audit: Audit, actorId: string, nam
         return ws;
       });
     } catch (err) {
-      if (!isUniqueViolation(err)) throw err;
+      if (!isSlugCollision(err)) throw err;
       taken.add(slug);
     }
   }
@@ -69,6 +91,15 @@ async function assertNotLastAdmin(tx: Tx, workspaceId: string, userId: string): 
     )
     .for('update');
   if (admins.length <= 1 && admins.some((a) => a.userId === userId)) throw new LastAdminError();
+}
+
+/** Taken first by every member mutation so they serialise per workspace in one lock order. */
+async function lockWorkspace(tx: Tx, workspaceId: string): Promise<void> {
+  await tx
+    .select({ id: schema.workspaces.id })
+    .from(schema.workspaces)
+    .where(eq(schema.workspaces.id, workspaceId))
+    .for('update');
 }
 
 async function lockMember(tx: Tx, workspaceId: string, userId: string) {
@@ -92,6 +123,7 @@ export async function changeRole(
   p: { actorId: string; workspaceId: string; userId: string; role: Role },
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    await lockWorkspace(tx, p.workspaceId);
     const m = await lockMember(tx, p.workspaceId, p.userId);
     if (!m) return false;
     if (m.role === 'admin' && p.role !== 'admin') {
@@ -119,6 +151,7 @@ export async function removeMember(
   p: { actorId: string; workspaceId: string; userId: string },
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    await lockWorkspace(tx, p.workspaceId);
     const m = await lockMember(tx, p.workspaceId, p.userId);
     if (!m) return false;
     if (m.role === 'admin') await assertNotLastAdmin(tx, p.workspaceId, p.userId);

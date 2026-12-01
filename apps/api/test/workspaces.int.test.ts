@@ -2,7 +2,7 @@ import { eq, schema } from '@cap/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { recordAudit } from '../src/audit.js';
 import { hashPassword } from '../src/auth/password.js';
-import { slugify } from '../src/workspaces/service.js';
+import { slugCandidate, slugify } from '../src/workspaces/service.js';
 import { buildTestApp } from './helpers/app.js';
 
 function must<T>(v: T | undefined | null): T {
@@ -86,6 +86,13 @@ describe('slugify', () => {
     expect(slugify('  Brand A! ')).toBe('brand-a');
     expect(slugify('!!!')).toBe('brand');
     expect(slugify('x'.repeat(80))).toHaveLength(60);
+  });
+
+  it('never produces a double hyphen when a suffix follows a truncated base', () => {
+    const base = `${'a'.repeat(58)}-b`;
+    expect(slugCandidate(base, 2)).toBe(`${'a'.repeat(58)}-2`);
+    expect(slugCandidate('abc', 3)).toBe('abc-3');
+    expect(slugCandidate('abc', 1)).toBe('abc');
   });
 });
 
@@ -249,5 +256,56 @@ describe('members', () => {
       .from(schema.workspaceMembers)
       .where(eq(schema.workspaceMembers.userId, must(ids.creator1)));
     expect(must(m).role).toBe('creator');
+  });
+});
+
+describe('concurrent last-admin protection', () => {
+  async function twoAdmins(slug: string) {
+    const [w] = await t.db.insert(schema.workspaces).values({ name: slug, slug }).returning();
+    const wid = must(w).id;
+    await t.db.insert(schema.workspaceMembers).values([
+      { workspaceId: wid, userId: must(ids.admin1), role: 'admin' },
+      { workspaceId: wid, userId: must(ids.admin2), role: 'admin' },
+    ]);
+    return wid;
+  }
+  const adminCount = async (wid: string) =>
+    (
+      await t.db
+        .select()
+        .from(schema.workspaceMembers)
+        .where(eq(schema.workspaceMembers.workspaceId, wid))
+    ).filter((m) => m.role === 'admin').length;
+
+  it('two simultaneous demotions: one 200, one 409, one admin left', async () => {
+    for (let i = 0; i < 5; i++) {
+      const slug = `race-demote-${i}`;
+      const wid = await twoAdmins(slug);
+      const res = await Promise.all([
+        call('owner', 'PATCH', `/api/workspaces/${slug}/members/${ids.admin1}`, {
+          role: 'creator',
+        }),
+        call('owner', 'PATCH', `/api/workspaces/${slug}/members/${ids.admin2}`, {
+          role: 'creator',
+        }),
+      ]);
+      expect(res.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      expect(await adminCount(wid)).toBe(1);
+    }
+  });
+
+  it('one demotion racing one removal: one 200, one 409, one admin left', async () => {
+    for (let i = 0; i < 5; i++) {
+      const slug = `race-mixed-${i}`;
+      const wid = await twoAdmins(slug);
+      const res = await Promise.all([
+        call('owner', 'PATCH', `/api/workspaces/${slug}/members/${ids.admin1}`, {
+          role: 'creator',
+        }),
+        call('owner', 'DELETE', `/api/workspaces/${slug}/members/${ids.admin2}`),
+      ]);
+      expect(res.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      expect(await adminCount(wid)).toBe(1);
+    }
   });
 });
