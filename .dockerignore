@@ -1,0 +1,19 @@
+# The app images build with the repo root as context. Nothing secret, local or generated may
+# reach a build: no env files, no installed or built output, no git history.
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/next-env.d.ts
+**/test-results
+**/playwright-report
+.git
+.superpowers
+.env
+.env.*
+**/.env
+**/.env.*
+docs
+infra
+*.md

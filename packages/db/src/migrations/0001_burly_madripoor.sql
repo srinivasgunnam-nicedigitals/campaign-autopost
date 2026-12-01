@@ -1,0 +1,2 @@
+ALTER TABLE "invites" ADD COLUMN "revoked_at" timestamp with time zone;--> statement-breakpoint
+CREATE UNIQUE INDEX "invites_one_open_per_email_workspace" ON "invites" USING btree ("email",coalesce("workspace_id", '00000000-0000-0000-0000-000000000000'::uuid)) WHERE "invites"."accepted_at" is null and "invites"."revoked_at" is null;
