@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { schema, sql } from '../src/index.js';
+import { eq, schema, sql } from '../src/index.js';
 import { type TestDb, withTestDb } from './helpers/testdb.js';
 
 let t: TestDb;
@@ -10,21 +10,48 @@ afterAll(async () => {
   await t.teardown();
 });
 
+interface PgError {
+  code?: string;
+  constraint_name?: string;
+  message?: string;
+}
+
+/** Runs `p`, expects it to fail, and returns the underlying Postgres error (drizzle wraps it in `cause`). */
+async function pgError(p: PromiseLike<unknown>): Promise<PgError> {
+  try {
+    await p;
+  } catch (err) {
+    const e = err as { cause?: PgError } & PgError;
+    return e.cause ?? e;
+  }
+  throw new Error('expected the statement to fail, but it succeeded');
+}
+
 describe('schema constraints', () => {
   it('rejects emails that differ only by case', async () => {
     await t.db.insert(schema.users).values({ email: 'A@x.com' });
-    await expect(t.db.insert(schema.users).values({ email: 'a@x.com' })).rejects.toThrow();
+    const err = await pgError(t.db.insert(schema.users).values({ email: 'a@x.com' }));
+    expect(err.code).toBe('23505');
+    expect(err.constraint_name).toBe('users_email_lower_unique');
   });
 
-  it('refuses to update the audit log', async () => {
+  it('refuses to update or delete audit log rows, and the row survives', async () => {
     const [row] = await t.db
       .insert(schema.auditLog)
       .values({ action: 'test', targetType: 'user', targetId: '1', detail: {} })
       .returning();
-    await expect(
-      t.db.execute(sql`UPDATE audit_log SET action = 'changed' WHERE id = ${row?.id}`),
-    ).rejects.toThrow();
-    await expect(t.db.execute(sql`DELETE FROM audit_log WHERE id = ${row?.id}`)).rejects.toThrow();
+    const id = row?.id as string;
+
+    const upd = await pgError(
+      t.db.execute(sql`UPDATE audit_log SET action = 'changed' WHERE id = ${id}`),
+    );
+    expect(upd.message).toContain('audit_log is append-only');
+    const del = await pgError(t.db.execute(sql`DELETE FROM audit_log WHERE id = ${id}`));
+    expect(del.message).toContain('audit_log is append-only');
+
+    const after = await t.db.select().from(schema.auditLog).where(eq(schema.auditLog.id, id));
+    expect(after).toHaveLength(1);
+    expect(after[0]?.action).toBe('test');
   });
 
   it('does not let one Meta account belong to two workspaces', async () => {
@@ -48,8 +75,10 @@ describe('schema constraints', () => {
     await t.db
       .insert(schema.workspaceAccounts)
       .values({ ...account, workspaceId: w1?.id as string });
-    await expect(
+    const err = await pgError(
       t.db.insert(schema.workspaceAccounts).values({ ...account, workspaceId: w2?.id as string }),
-    ).rejects.toThrow();
+    );
+    expect(err.code).toBe('23505');
+    expect(err.constraint_name).toBe('workspace_accounts_platform_external_unique');
   });
 });
