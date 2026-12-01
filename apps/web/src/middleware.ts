@@ -20,7 +20,10 @@ export function middleware(req: NextRequest): NextResponse {
 }
 
 export const config = {
-  // Skip the /api rewrite, Next's own assets, anything that looks like a file, and the public
-  // pages (also checked above, in case the pattern is ever loosened).
-  matcher: ['/((?!api/|_next/|login|invite/|.*\\.[^/]*$).*)'],
+  // Skip the /api rewrite, Next's own assets, real static files (by extension only, so a page
+  // like /w/acme.co is still guarded) and the public pages (also checked above, in case the
+  // pattern is ever loosened). `login$` is anchored so /login-anything is not skipped.
+  matcher: [
+    '/((?!api/|_next/|login$|invite/|.*\\.(?:ico|png|jpe?g|gif|svg|webp|avif|txt|xml|webmanifest|woff2?)$).*)',
+  ],
 };

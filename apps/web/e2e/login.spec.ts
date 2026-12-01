@@ -58,7 +58,10 @@ test('owner invite, log out, log in, wrong password', async ({ page, baseURL }) 
   await expect(page).toHaveURL(/\/login$/);
 
   // An off-site `next` is ignored: logging in lands on our own home page.
-  await page.goto('/login?next=//evil.example', { waitUntil: 'domcontentloaded' });
+  const loginRes = await page.goto('/login?next=//evil.example', {
+    waitUntil: 'domcontentloaded',
+  });
+  expect(loginRes?.headers()['referrer-policy']).toBe('no-referrer');
   await page.getByLabel('Email').fill(email.toUpperCase());
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
