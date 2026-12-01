@@ -1,9 +1,17 @@
 # CLAUDE.md
 
-Guidance for AI coding agents working in this repo. The full product brief (approved 2026-12-01)
-is the Claude Doc "Campaign Auto-Posting Platform – Project Brief":
-https://claude.ai/artifact/C3v1Df5APmJn9nHQgKLaPN. This file holds the decisions from it that
-code must respect. When the two disagree, the brief wins; update this file.
+Guidance for AI coding agents working in this repo, on any machine. Read it fully before starting.
+It holds the product decisions, what has been built, how the system is shaped, and what is pending.
+
+The full product brief (approved 2026-12-01) is the Claude Doc "Campaign Auto-Posting Platform –
+Project Brief": https://claude.ai/artifact/C3v1Df5APmJn9nHQgKLaPN. When the brief and this file
+disagree, the brief wins; update this file. The Phase 0 screen mockups are in `docs/mockups/`
+(canvas: https://claude.ai/artifact/H1A3DZZbrS4Cpjo3mSfAa7).
+
+Code is hosted at https://github.com/srinivasgunnam-nicedigitals/campaign-autopost (`origin`,
+branch `main`). Push here — not to GitLab, and not to the aivastra repo.
+
+---
 
 ## What this is
 
@@ -14,7 +22,8 @@ Nothing is published until an approver says yes. Target: upload to scheduled pos
 two minutes, for a non-technical person.
 
 It is a **standalone product**: its own repo, its own VPS and subdomain, its own database,
-storage, queue and logins. It shares no code, data, accounts or infrastructure with aivastra.
+storage, queue and logins. It shares no code, data, accounts or infrastructure with aivastra
+(a different product by the same team). Never import from, copy into, or plan inside aivastra.
 
 ## Decisions (do not re-open without the user)
 
@@ -26,32 +35,156 @@ storage, queue and logins. It shares no code, data, accounts or infrastructure w
 | Stack | All TypeScript. Next.js + shadcn/ui dashboard, Fastify API, BullMQ on Redis worker, Postgres 16, MinIO (S3-compatible, must give temporary public links Instagram can fetch). |
 | Hosting | One VPS of its own, Docker Compose, Caddy for HTTPS on its own subdomain, India data centre. Nightly backups copied off the VPS. |
 | Logins | Email + password built into our backend. People join by email invite. |
-| AI | Built from scratch in TypeScript (Phase 2); no prior module exists. Claude, Gemini or OpenAI behind one setting. English only. Never publishes on its own. Returns: summary of what it sees, per-platform copy, two alternative captions for the approver to pick, list of issues. |
+| AI | Built from scratch in TypeScript (Phase 2); no prior module exists (an "existing Python AI module" in early drafts never existed). Claude, Gemini or OpenAI behind one setting. English only. Never publishes on its own. Returns: summary of what it sees, per-platform copy, two alternative captions for the approver to pick, list of issues. |
 | Guardrails | Hashtags trimmed to Instagram's limit (5) keeping brand + campaign tags; caption/hook length limits; banned words and risky claims flagged; creative-vs-brief mismatch flagged; one automatic AI retry, the rest to the human. |
 | A/B | No split testing (organic posts can't be split through the API). Alternatives are a choice for the approver. |
 | Clicks | Meta insights + UTM tags added to campaign links. No link shortener. |
-| Meta access | Standard Access (no App Review) for assets in our Business portfolio or shared with our system user. Phase 1's first task verifies this on one real brand; fallback is moving the brand's assets into our portfolio. Long-lived system-user token, encrypted at rest, daily health check. |
+| Meta access | Standard Access (no App Review) for assets in our Business portfolio or shared with our system user. Fallback if a brand fails: move the brand's assets into our portfolio. Long-lived **system-user token**, encrypted at rest, daily health check. Page tokens are **never stored** — fetched live from the system-user token when needed. |
 | WhatsApp | Each brand: its own number (never one used by another product), templates, opt-in list, Meta payment method. Contacts imported by CSV (phone, name, consent date, consent source); rows without consent date rejected; numbers normalised to E.164; each import kept as the consent record. |
 | Inbox | Per brand. Replies arrive via Meta webhook (verify signature) as threads; unread count on Home. Free text inside the 24-hour window, approved template after. Assign + mark done. STOP unsubscribes automatically and confirms. No IG/FB comments or DMs yet. |
 | Reliability | A missed post is retried and the team alerted, never silently dropped. Limits kept in one settings file; read live limits from the API where Meta exposes them. |
 
 ## Screens (Phase 0 mockups are the target)
 
-Home, New post, Review, Calendar, Inbox, Settings. Plain words on screen ("Post time", not
-"cron"); one main button per screen; AI warnings as plain sentences; cancel or undo until a post
-goes live; works on laptop and phone. Agreed mockups live in `docs/mockups/`.
+Home, New post, Review, Calendar, Inbox, Settings (+ Owner tools, Owner only). Plain words on
+screen ("Post time", not "cron"); one main button per screen; AI warnings as plain sentences;
+cancel or undo until a post goes live; works on laptop and phone (sidebar stacks above content
+below 820px); touch targets ≥ 44px. Colours: accent `#2563EB`, ink `#18181B`, muted `#52525B`,
+border `#E4E4E7`, page `#F7F7F5`, active nav `#EFF6FF`/`#1D4ED8`, ok `#166534`, warning `#92400E`;
+font Inter (self-hosted via `next/font`). Never a raw `<select>` — use shadcn `Select`.
 
-## Roadmap
+---
 
-0 Mockups → 1 Foundations (brand access check, Meta setup, workspaces and roles, dashboard shell)
-→ 2 AI drafts → 3 Publishing (FB + IG, calendar, retries) → 4 WhatsApp campaigns, CSV contacts,
-analytics → 5 WhatsApp inbox → Later (LinkedIn, best-time hints, more languages, contact signup
-page). Each phase ends with a check on real accounts. One implementation plan per phase in
-`docs/superpowers/plans/`.
+## Status (update this section at the end of every phase)
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Mockups of the six screens | Done 2026-12-01 (`docs/mockups/`) |
+| 1 | Foundations: logins, invites, workspaces and roles, audit log, Meta connection + per-brand account assignment + "Check connection", dashboard shell, Settings, Owner tools, production deploy | **Code merged to `main` 2026-12-01** (`a987bd8`). **Gate still open** — see Pending |
+| 2 | AI drafts (captions, hashtags, alternatives, issues, guardrails) | Not started; no plan yet |
+| 3 | Publishing FB + IG, calendar, retries + alerts | Not started |
+| 4 | WhatsApp campaigns, CSV contacts, cost estimate, analytics | Not started |
+| 5 | WhatsApp inbox | Not started |
+| Later | LinkedIn, best-time hints, more languages, contact signup page | — |
+
+Phase 1 plan (with Global Constraints and Review Focus): `docs/superpowers/plans/2026-12-01-phase-1-foundations.md`.
+It was executed task by task with an implementer + reviewer per task and a final whole-branch review.
+Nothing is deployed to a real server yet.
+
+Home, New post, Review, Calendar and Inbox currently render a "This screen arrives in Phase N"
+placeholder inside the real shell (Home 3, New post 2, Review 2, Calendar 3, Inbox 5).
+
+## Pending
+
+### A. User-owned — closes the Phase 1 gate (needs the real VPS and Meta)
+1. **Meta setup (plan Task 0):** in our Meta Business portfolio create a system user, give it the
+   launch brand's Facebook Page, Instagram account and WhatsApp Business account, generate a
+   long-lived token with the needed permissions. Note the Business portfolio id (`META_BUSINESS_ID`).
+2. **Deploy** per `docs/deploy.md`: India-region VPS, firewall 22/80/443, **two** DNS A records
+   (`<subdomain>` and `media.<subdomain>`, grey-cloud/no proxy), `.env.production`, build,
+   `migrate`, up, create the Owner.
+3. **Gate:** Owner and one invited Admin can log in; launch brand exists with its three Meta
+   accounts assigned; **Check connection shows "Ready to post" for Facebook, Instagram and
+   WhatsApp**, with nothing published; one nightly backup has landed off the VPS. Confirm with a
+   real brand that Standard Access is enough (if not: move assets into our portfolio) and that
+   the Instagram check is fine with its test image being deleted right after the container is
+   created. Record the result in `docs/progress.md` (create it; dated, newest first).
+
+### B. Must do before Phase 3 (real media goes public)
+- Refuse to start with placeholder `POSTGRES_PASSWORD` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` (compose `${VAR:?}` + a `change-me*` check). With default keys anyone could sign GET/list requests through the media host.
+- Least-privilege MinIO user for the app (created in `bucket-init`); today the app uses MinIO root credentials and the root access key appears in every presigned URL.
+- Safe `Content-Type` / `Content-Disposition` on stored objects (the media host is same-site with the app for SameSite cookies).
+- Alerting on failed nightly backups (at least a dead-man check) and a cap on local copies kept after failed runs (they accumulate until the disk fills).
+- Worker healthcheck in prod compose.
+
+### C. Deferred backlog from Phase 1 reviews (fix when touching the area; none block)
+- **API/db:** `connectedAt` is read from the newest `meta.connect` audit row — prefer a `connected_at` column; no FK on `audit_log.workspace_id` (deliberate: audit outlives brands — comment it); `invites.role` has no CHECK; no indexes on FK columns (`members.user_id`, `workspace_accounts.workspace_id`, `audit_log.workspace_id`); no-op workspace/role updates still write audit rows; `createWorkspace` loads all slugs; `/api/me` filters non-owner workspaces in JS not SQL; zod issue text and some framework 4xx (404/413/415) messages aren't fully plain English; account check isn't audited; owner page runs live Meta discovery on every load; archived brands are inconsistent (hidden in `/api/me`, reachable by guard, still shown as holders in `/meta/assets`); `PUT /workspaces/:slug/accounts` refuses the whole set if any chosen Page lost access; same-brand concurrent assign says "another brand"; `serverApi` `res.text()` outside try; API binds 0.0.0.0 in dev (add a `HOST` env).
+- **Web:** stale-cookie redirect to `/login` drops the `next` path; existing-but-logged-out invitee fills the form before getting the "log in first" 409; self-demotion doesn't refresh the UI; Assign accounts Save silently drops accounts discovery no longer lists; settings page fetches `GET /workspaces/:slug` twice; a few hard-coded hex colours/inline styles (`LoadError`, `global-error`, link colours); `autocomplete="new-password"` would better stop Chrome offering to save the Meta key; two TypeScript versions in `apps/web` (5.9 for `next build`, 7 for typecheck).
+- **Tests:** several API/meta integration tests are order-dependent; Owner "Create your first brand" empty state has no browser test; API-down boundary UI covered only by the opt-in e2e; e2e reruns pressure the login/invite rate limits; e2e overwrites the dev DB's Meta connection permanently; `owner:create` test users never retired.
+- **Infra:** apk packages (rclone, supercronic) in the backup image unversioned; Chainguard digest pins may stop being pullable (re-pin steps in `docs/deploy.md`); runtime images carry dev deps (tsx runs TS source) and web uses `next start` not standalone; full restore leaves objects newer than the backup; `SMTP_URL` password must be URL-encoded.
+
+### D. Next for an agent
+When the user asks, write the Phase 2 plan (`docs/superpowers/plans/YYYY-MM-DD-phase-2-ai-drafts.md`)
+from the brief and the decisions above, following the Phase 1 plan's shape (Global Constraints,
+Review Focus, tasks with Files/Interfaces/Steps). Ask the user which AI provider to start with if
+the brief doesn't settle it. Don't start Phase 3+ work before Section B is scheduled.
+
+---
+
+## Architecture
+
+```
+apps/api       Fastify 5 + fastify-type-provider-zod. Auth, workspaces, invites, Meta. Port 4000.
+apps/worker    BullMQ consumer. Today: invite emails (nodemailer). Later: publishing, AI, WhatsApp.
+apps/web       Next.js 15 App Router + Tailwind + shadcn/ui. Port 3000. Proxies /api/* to the API.
+packages/db    Drizzle ORM schema + migrations (postgres.js). `@cap/db/testing` → withTestDb().
+packages/shared  Zod schemas and the role matrix `can(actor, action)`, shared by api and web.
+infra/         Dev + prod compose, Caddyfile, backup image/script/cron.
+docs/          deploy.md, mockups, plans.
+```
+All packages are scoped `@cap/*`. Node ≥ 22, ESM only, TypeScript strict (root TS 7), pnpm only.
+
+**Key behaviours and invariants (do not break):**
+- **Workspace isolation:** `requireWorkspace(action?)` resolves membership fresh on every request (no cache). A missing brand and a brand you're not in both return the same **404** — never 403. Every workspace-scoped query filters by `workspaceId`. The web resolves membership from `/api/me` and calls `notFound()`.
+- **Roles:** `can({isOwner, role}, action)` in `packages/shared/src/roles.ts`. Actions: `post.create`, `post.approve`, `post.schedule`, `brand.settings`, `team.manage`, `accounts.connect`, `workspace.create`, `workspace.selfApproval`. creator → post.create; approver → + approve, schedule; admin → + brand.settings, team.manage; Owner → everything. The web mirrors `can()` to hide controls; the API is the authority.
+- **Last admin:** removing or demoting the last admin → 409 "A brand needs at least one admin". Member mutations take a `FOR UPDATE` lock on the workspace row first (prevents deadlock/races).
+- **Audit:** every Admin/Owner mutation calls `recordAudit(tx, …)` inside the same transaction; if the audit insert fails the mutation rolls back. `audit_log` is append-only via a trigger.
+- **Sessions:** random token in an HttpOnly, SameSite=Lax (Secure in production) `sid` cookie that lives 400 days; the DB stores only its sha256 hash. The server-side `expires_at` (30 days, slid at most hourly on use) is the **only** authority. Logout deletes the row and clears the cookie.
+- **Login limits:** 10 per 15 min per IP+email and 50 per 15 min per IP. Invite routes 20 per 15 min per IP. Account check 10 per hour per workspace. `TRUST_PROXY_HOPS` = 0 in dev, **1** in prod (Caddy is the one hop).
+- **Invites:** single-use, 7-day expiry, one open invite per email per brand (partial unique index). Reuse/expiry → "This invite link has expired or was already used". An existing account must be logged in as the invited email to accept (409 `login_required`) — membership is never attached silently. Owners are bootstrapped with the CLI (`owner:create`, prints only the link) and can invite other Owners from Owner tools.
+- **Secrets never in logs:** pino redacts password/token/accessToken/authorization/cookie/*.secret (nested too); a request serializer redacts `/invites/<token>`; 500 logs go through `safeError()` (SQL text + PG code/constraint/table, never bound params); the worker logs only the recipient's domain; Next dev request logging is off; Caddy has no access log and strips URI/headers from its error log; `/invite/*` and `/login` send `Referrer-Policy: no-referrer`. Never print a credential value — report name, set/unset, length.
+- **Meta:** one global `meta_connections` row holds the system-user token, AES-256-GCM encrypted (`iv:tag:ct` base64, key `TOKEN_ENC_KEY`, 32 bytes base64). Never returned by any API. `GET /meta/connection` returns only `{connected, label, connectedAt}`. Assigned accounts live in `workspace_accounts` (an account belongs to at most one brand); Instagram rows keep the non-secret `linked_page_id`. **Page tokens are fetched live** (`GET {page-id}?fields=access_token` with the system token) at check time — a Page without one gets the "permission" message and can't be assigned. Reconnecting (one new system-user token) fixes every brand at once. Graph version from `META_GRAPH_VERSION`; base URL from `META_GRAPH_BASE_URL` (tests point it at a stub). Graph errors map to kinds auth / permission / rate_limit / other → plain sentences; Meta's own text is never forwarded.
+- **Check connection never publishes:** Facebook posts `published=false` and deletes it (a failed delete still counts as ok); Instagram creates a media container from a presigned MinIO image and never publishes; WhatsApp reads the number. Result is HTTP 200 `[{platform, ok, message}]` even for a dead token; ok message is "Ready to post".
+- **Storage:** MinIO, path-style. Presigned GETs are signed against `S3_PUBLIC_ENDPOINT`, which in prod is the dedicated host `https://media.<APP_DOMAIN>` (a `/media/` path prefix broke SigV4 signing — don't go back to it). The media host forwards only GET/HEAD; the MinIO console and admin API are not exposed.
+- **Web specifics:** `API_INTERNAL_URL` is baked in at `next build` (rewrites go into routes-manifest) — pass it as a build arg. Middleware only checks that the `sid` cookie exists; `/login`, `/invite/*`, `/_next`, `/api` and static files are public. The `next` param goes through the `safeNext` open-redirect guard (server and client). Server components call the API through `src/lib/server-api.ts` (server-only, forwards only `sid`, `cache: 'no-store'`, 401 → `/login`, network errors → plain `ApiError`). Error boundaries (`app/error.tsx`, `(app)/error.tsx`, `global-error.tsx`) show "We couldn't load this page" with Try again. Interactive controls stay disabled until hydration (`useHydrated`), and forms POST, so secrets never land in a URL.
+- **Migrations are append-only.** Never edit or renumber an existing migration (0000–0003 exist); add a new one with `pnpm db:generate` and check the snapshot `prevId` chain. Prod runs them with the one-shot `migrate` service; the API never migrates on boot.
+
+## Commands
+
+```bash
+cp .env.example .env        # fill in; dev values for the local stack are in the comments
+pnpm install
+pnpm docker:up              # cap-dev: Postgres 127.0.0.1:5532, Redis 6479, MinIO 9200 (console 9201), Mailpit SMTP 1125 / UI http://127.0.0.1:8025
+pnpm db:migrate
+pnpm dev                    # api :4000, web :3000, worker
+pnpm owner:create --email you@company.com   # prints an Owner invite link
+```
+
+| Command | What |
+|---|---|
+| `pnpm test` | unit tests (excludes `*.int.test.ts`) |
+| `pnpm test:integration` | integration tests only (`*.int.test.ts`; needs `docker:up`; each file gets a throwaway database) |
+| `pnpm lint` | Biome — must show 0 warnings |
+| `pnpm typecheck` | all packages |
+| `pnpm --filter @cap/web build` | production build of the web app |
+| `pnpm --filter @cap/web test:e2e` | Playwright (chromium) |
+| `pnpm db:generate` | new migration from schema changes (drizzle-kit; its rename prompt needs a real terminal) |
+
+**E2E notes:** use `waitUntil: 'domcontentloaded'`, never `networkidle`. Global setup starts its
+own API (pointed at the Graph stub `e2e/graph-stub.ts`) on `E2E_API_PORT` (default 4000) and
+refuses if the port is busy — stop any dev API first, or use `E2E_API_PORT=4100` and start the web
+dev server with `API_INTERNAL_URL=http://127.0.0.1:4100`. Start the web server yourself. Users and
+brands are seeded straight into the dev DB (`e2e/seed.ts`) and archived in teardown. The API-down
+spec runs only with `E2E_API_DOWN=1`. Repeated runs can trip the login/invite rate limits — wait 15 minutes.
+
+## Production
+
+Everything is in `docs/deploy.md` (server, DNS, env, first deploy, Owner, backups, restore, updates,
+re-pinning images, running the gate). Facts worth knowing up front:
+- `infra/docker-compose.prod.yml`: only Caddy publishes ports (80, 443, 443/udp). Postgres, Redis, MinIO publish nothing. Containers run non-root; multi-stage images; no secrets in images or build args.
+- Caddy: `{$APP_DOMAIN}` → `/api/*` to `api:4000`, rest to `web:3000`; `media.{$APP_DOMAIN}` → `minio:9000` (GET/HEAD only). Automatic HTTPS, HSTS, `nosniff`; it does not override the app's Referrer-Policy.
+- MinIO and `mc` come from Chainguard images pinned by digest (official `minio/minio` images are no longer published; the dev stack's `bitnamilegacy` images are for local dev only).
+- Backups: `backup` container, 02:30 IST daily (`TZ=Asia/Kolkata`, supercronic): `pg_dump -Fc` + `mc mirror` into a dated folder → `rclone copy` + verify to `BACKUP_REMOTE` → prune remote copies older than 14 days → remove local copy. Fails loudly (non-zero exit, container logs).
+- `.env.production.example` lists every variable; `TRUST_PROXY_HOPS=1`. There is no `SESSION_SECRET` (removed: nothing used it).
 
 ## How to work here
 
-- Secrets (Meta tokens, AI keys) only in environment variables, never in code or logs.
-- Build one phase at a time, test-first, and review each change before merging.
+- **Verify, don't infer.** Read the code, run the tests, check the real config before claiming something.
+- Build one phase at a time from a written plan in `docs/superpowers/plans/`, test-first, and review each change before merging. End each phase with a check on real accounts and update **Status** and **Pending** above.
+- Secrets (Meta tokens, AI keys, `TOKEN_ENC_KEY`, SMTP password) only in environment variables — never in code, logs, commits or chat. `.env*` files other than the two `*.example` files are never committed.
+- No `console.log` in committed code. Comment the *why*, matching the surrounding files.
+- UI copy in plain English; one main button per screen.
+- Don't commit or push unless the user asks. Push to `origin` on GitHub (above).
+- Never run ad-hoc schema or data changes against production; ship changes through a migration.
 - Out of scope for now: LinkedIn, non-English captions, paid ad boosting, WhatsApp Channels
   (unofficial tools break WhatsApp's terms), selling to other companies.
