@@ -29,6 +29,7 @@ storage, queue and logins. It shares no code, data, accounts or infrastructure w
 
 | Area | Decision |
 |---|---|
+| Scope now | **Only Instagram and Facebook posting is built for now** (decided 2026-12-03). WhatsApp (Phases 4 and 5) and LinkedIn come in later phases: they may be planned, but are not implemented until the user says so. The brief's roadmap still has WhatsApp next. |
 | Tenancy | One **workspace per brand**. A person can belong to several and switches with a brand switcher on every screen. Every query is scoped to the current workspace. Outside companies signing up is out of scope, but don't design it out. |
 | Roles | Per workspace: Creator (upload, edit), Approver (approve, schedule), Admin (brand settings; can also create, approve and schedule). Above all brands: Owner, the one super admin (creates workspaces, connects Meta accounts, and alone invites people and decides which brands each gets and with what role). Decided 2026-12-03 (`docs/superpowers/specs/2026-12-03-people-access-design.md`); the brief still says brand Admins manage users. |
 | Approval | A creator cannot approve their own post unless the Owner allows it for that workspace. One approval covers every platform in the post. Editing after approval sends it back for approval. WhatsApp sends show an estimated cost before approval. Audit trail of who approved what. |
@@ -63,9 +64,9 @@ font Inter (self-hosted via `next/font`). Never a raw `<select>` — use shadcn 
 | 1 | Foundations: logins, invites, workspaces and roles, audit log, Meta connection + per-brand account assignment + "Check connection", dashboard shell, Settings, Owner tools, production deploy | **Code merged to `main` 2026-12-01** (`a987bd8`). **Gate still open** — see Pending |
 | 2 | AI drafts (captions, hashtags, alternatives, issues, guardrails) | **Code complete 2026-12-03**, merged to `main`. Never run against a live AI provider |
 | 3 | Publishing FB + IG, calendar, retries + alerts | **Code complete 2026-12-03** and merged to `main`. Never published to real Meta accounts: gate is `docs/deploy.md` section 10 |
-| 4 | WhatsApp campaigns, CSV contacts, cost estimate, analytics | Not started |
-| 5 | WhatsApp inbox | Not started |
-| Later | LinkedIn, best-time hints, more languages, contact signup page | — |
+| 4 | WhatsApp campaigns, CSV contacts, cost estimate, WhatsApp results | **On hold** (2026-12-03): planned in `docs/superpowers/plans/2026-12-03-phase-4-whatsapp-campaigns.md`; do not implement until the user says so |
+| 5 | WhatsApp inbox | **On hold** (2026-12-03): planned in `docs/superpowers/plans/2026-12-03-phase-5-whatsapp-inbox.md`; do not implement until the user says so |
+| Later | LinkedIn company-page posting: **on hold** (2026-12-03), planned in `docs/superpowers/plans/2026-12-03-linkedin-posting.md`; do not implement until the user says so. Also later: best-time hints, more languages, contact signup page | — |
 
 Phase 1 plan (with Global Constraints and Review Focus): `docs/superpowers/plans/2026-12-01-phase-1-foundations.md`.
 It was executed task by task with an implementer + reviewer per task and a final whole-branch review.
@@ -79,14 +80,14 @@ Phases 2 and 3 plan: `docs/superpowers/plans/2026-12-03-phase-2-3-posts-ai-publi
 
 ### A. User-owned — closes the Phase 1 gate (needs the real VPS and Meta)
 1. **Meta setup (plan Task 0):** in our Meta Business portfolio create a system user, give it the
-   launch brand's Facebook Page, Instagram account and WhatsApp Business account, generate a
+   launch brand's Facebook Page and Instagram account (WhatsApp is on hold, see Decisions → Scope now), generate a
    long-lived token with the needed permissions. Note the Business portfolio id (`META_BUSINESS_ID`).
 2. **Deploy** per `docs/deploy.md`: India-region VPS, firewall 22/80/443, **two** DNS A records
    (`<subdomain>` and `media.<subdomain>`, grey-cloud/no proxy), `.env.production`, build,
    `migrate`, up, create the Owner.
-3. **Gate:** Owner and one invited Admin can log in; launch brand exists with its three Meta
-   accounts assigned; **Check connection shows "Ready to post" for Facebook, Instagram and
-   WhatsApp**, with nothing published; one nightly backup has landed off the VPS. Confirm with a
+3. **Gate:** Owner and one invited Admin can log in; launch brand exists with its Facebook Page and
+   Instagram account assigned; **Check connection shows "Ready to post" for Facebook and
+   Instagram**, with nothing published (WhatsApp is not part of the gate while it is on hold); one nightly backup has landed off the VPS. Confirm with a
    real brand that Standard Access is enough (if not: move assets into our portfolio) and that
    the Instagram check is fine with its test image being deleted right after the container is
    created. Record the result in `docs/progress.md` (create it; dated, newest first).
@@ -115,8 +116,9 @@ Phases 2 and 3 plan: `docs/superpowers/plans/2026-12-03-phase-2-3-posts-ai-publi
 - **Infra:** apk packages (rclone, supercronic) in the backup image unversioned; Chainguard digest pins may stop being pullable (re-pin steps in `docs/deploy.md`); runtime images carry dev deps (tsx runs TS source) and web uses `next start` not standalone; full restore leaves objects newer than the backup; `SMTP_URL` password must be URL-encoded.
 
 ### D. Next for an agent
-When the user asks, write the Phase 4 plan (WhatsApp campaigns, CSV contacts, cost estimate,
-analytics) from the brief and the decisions above, in the shape of the earlier plans.
+The work now is Instagram and Facebook only: closing the Phase 1 to 3 gates above and the backlog.
+The WhatsApp plans (Phases 4 and 5) are on hold: do not start them, and do not add WhatsApp or
+LinkedIn code, until the user says so. The LinkedIn plan is written and on hold too.
 
 ---
 

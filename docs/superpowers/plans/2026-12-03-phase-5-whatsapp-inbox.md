@@ -1,5 +1,9 @@
 # Phase 5: WhatsApp Inbox
 
+> **On hold (decided 2026-12-03).** For now only Instagram and Facebook posting is built. Do not
+> implement this plan until the user says so; when they do, check it against `main` first, since
+> the code may have moved on.
+
 > **Implementer: Codex. Reviewer: Claude.** Follow the tasks in order and tick each step as you
 > finish it. The reviewer does not write code; findings come back to you.
 
