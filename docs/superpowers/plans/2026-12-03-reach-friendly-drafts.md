@@ -360,6 +360,104 @@ git commit -m "feat: drafts see the brand's recent posts; a repeated opening is 
 
 ---
 
+### Task 4: Distinct alternatives and one Instagram call to action
+
+Added 2026-12-03 after the first live check: the two alternatives took the same angle, and the
+Instagram caption repeated its call to action (the plan never said where it goes). Same branch,
+`reach-drafts`.
+
+**Files:**
+- Modify: `packages/core/src/ai/prompt.ts` (`SYSTEM`)
+- Modify: `packages/shared/src/guardrails.ts` (`CaptionDraft`, `applyGuardrails`)
+- Modify: `packages/shared/src/limits.ts` (comments only)
+- Modify: `packages/core/src/ai/draft.ts` (`write()` passes the alternatives)
+- Test: `packages/core/test/prompt.test.ts`, `packages/shared/test/guardrails.test.ts`, `packages/core/test/draft.int.test.ts`
+
+**Interfaces:**
+- Consumes: `normalizeHook` and `retry` inside `guardrails.ts` (Task 1).
+- Produces: `CaptionDraft` gains `alternatives?: string[]` (absent = none). `applyGuardrails` adds one fixable issue, worded exactly `Two of the caption versions start the same way. Each version should open differently.`, when any two of [main first line, first line of each alternative] are equal after `normalizeHook` (empty first lines never match). Pushed at most once.
+- Produces: `SYSTEM` changes, worded exactly:
+  - The `instagram.caption` line becomes: `- instagram.caption: the rest of the caption, without hashtags. End it with the one call to action; do not put a call to action in instagram.hook.`
+  - The `facebook.caption and facebook.callToAction` line becomes: `- facebook.caption: without hashtags and without a call to action. facebook.callToAction: the one call to action.`
+  - The `alternatives` line becomes: `- alternatives: exactly two other complete Instagram captions, without hashtags, each ending with one call to action. The first leads with the benefit to the reader; the second opens with a question or a short moment from the reader's day. Neither starts with the same words as instagram.hook or as each other.`
+  - Under "Write for reach and search", replace the "Give one clear call to action…" line with: `- One clear call to action per caption, said once. No engagement bait such as "tag a friend" or "like and share".`
+  - Remove the last line ("The two alternatives must each take a different angle…"): the alternatives line now says it.
+- Comments in `limits.ts`: one `/** … */` line above each of `DRAFTS` ("How many of the brand's recent posts a draft sees, and how much of each."), `GENERIC_HASHTAGS` ("Tags too broad to help anyone find a post; dropped when the AI suggests them, kept when the brand or campaign chose them.") and `ENGAGEMENT_BAIT` ("Phrases Meta treats as engagement bait; a draft using one is retried once.").
+
+- [ ] **Step 1: Write the failing tests**
+
+In `prompt.test.ts`, extend the phrase list of 'tells the AI to write for search and reach' with:
+`'do not put a call to action in instagram.hook'`, `'leads with the benefit to the reader'`,
+`'opens with a question'`, `'said once'`; and add:
+
+```ts
+it('no longer asks for a call to action in the Facebook caption itself', () => {
+  expect(SYSTEM).toContain('facebook.caption: without hashtags and without a call to action');
+});
+```
+
+In `guardrails.test.ts`, inside 'applyGuardrails reach checks':
+
+```ts
+const same = 'Two of the caption versions start the same way. Each version should open differently.';
+it('flags an alternative that opens like the main caption, for a retry', () => {
+  const out = applyGuardrails(
+    { ...draft, instagramCaption: 'Brass lamps are back\nMore', alternatives: ['Brass lamps are BACK!\nX', 'Why a lamp?\nY'] },
+    rules,
+  );
+  expect(out.fixable).toEqual([same]);
+});
+it('flags two alternatives that open alike', () => {
+  const out = applyGuardrails(
+    { ...draft, alternatives: ['Same start\nA', 'same start.\nB'] },
+    rules,
+  );
+  expect(out.issues).toEqual([same]);
+});
+// guard: passes before and after the change
+it('is quiet when every version opens differently or is empty', () => {
+  const out = applyGuardrails({ ...draft, alternatives: ['Other start\nA', '\nB'] }, rules);
+  expect(out.issues).toEqual([]);
+});
+```
+
+In `draft.int.test.ts`:
+
+```ts
+it('retries once when the alternatives open like the main caption', async () => {
+  const { postId } = await pending();
+  const alike = JSON.parse(reply());
+  alike.alternatives = ['Light up your home\nagain', 'Why brass?\nBecause'];
+  const { provider, requests } = fake(JSON.stringify(alike), reply());
+  await run(provider, postId);
+  expect(requests).toHaveLength(2);
+  expect(requests[1]?.text).toContain('start the same way');
+});
+```
+
+(`reply()`'s default alternatives, "Second take" and "Third take", open differently from its hook, so existing tests are unaffected.)
+
+- [ ] **Step 2: Run to see them fail**
+
+Run: `pnpm exec vitest run packages/core/test/prompt.test.ts packages/shared/test/guardrails.test.ts packages/core/test/draft.int.test.ts`
+Expected: the new tests FAIL except the guard; all earlier tests pass.
+
+- [ ] **Step 3: Implement** the `SYSTEM` wording, the `CaptionDraft.alternatives` field and check, the three comments, and in `write()` pass `alternatives: reply.alternatives.slice(0, 2)` inside `captions` to `applyGuardrails` (do not change what is saved).
+
+- [ ] **Step 4: Run everything**
+
+Run: `pnpm test && pnpm exec vitest run packages/core/test/draft.int.test.ts && pnpm exec biome check apps packages infra && pnpm typecheck`
+Expected: all pass, 0 warnings.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages
+git commit -m "feat: alternatives take set angles and each caption says its call to action once"
+```
+
+---
+
 ## After the tasks
 
 With a real AI key set locally, for one brand, create two posts with similar photos, at least one
@@ -368,5 +466,9 @@ each post:
 - the second post's first line differs from the first post's;
 - hashtags are specific, and the brand and campaign tags are still there;
 - the photo description names what is shown and repeats the visible text;
-- one clear call to action and no "tag a friend" or similar.
-Report the results to the user before merging.
+- one clear call to action and no "tag a friend" or similar;
+- (Task 4) the Instagram call to action appears once, at the end, and not in the first line;
+  the Facebook call to action is not also in the Facebook caption;
+- (Task 4) the first alternative leads with a benefit, the second with a question or a short
+  moment, and all three versions open differently.
+Report the results to the user before merging, quoting the three versions of each post.

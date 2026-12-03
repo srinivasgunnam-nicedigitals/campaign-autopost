@@ -1,5 +1,5 @@
-import { asc, type Db, eq, schema } from '@cap/db';
-import { type AiNotes, applyGuardrails, LIMITS } from '@cap/shared';
+import { and, asc, type Db, desc, eq, ne, schema } from '@cap/db';
+import { type AiNotes, applyGuardrails, DRAFTS, LIMITS } from '@cap/shared';
 import { z } from 'zod';
 import type { Storage } from '../storage.js';
 import { extractFrames } from './frames.js';
@@ -84,12 +84,30 @@ async function context(deps: DraftDeps, post: typeof schema.posts.$inferSelect) 
     media.push(...frames.map((f) => ({ contentType: 'image/jpeg', data: f })));
   }
 
+  // Include unpublished drafts so posts drafted together can have different openings.
+  const recentPosts = await db
+    .select({ caption: schema.posts.instagramCaption, hashtags: schema.posts.hashtags })
+    .from(schema.posts)
+    .where(
+      and(
+        eq(schema.posts.workspaceId, post.workspaceId),
+        ne(schema.posts.id, post.id),
+        ne(schema.posts.instagramCaption, ''),
+      ),
+    )
+    .orderBy(desc(schema.posts.updatedAt), desc(schema.posts.id))
+    .limit(DRAFTS.recentCaptions);
+
   const brief: Brief = {
     brandName: ws?.name ?? '',
     voice: profile?.voice ?? '',
     bannedWords: profile?.bannedWords ?? [],
     brandHashtags: profile?.brandHashtags ?? [],
     bestPosts: profile?.bestPosts ?? [],
+    recentPosts: recentPosts.map(({ caption, hashtags }) => ({
+      caption: cut(caption, DRAFTS.recentCaptionChars),
+      hashtags,
+    })),
     campaign: campaign ?? null,
     note: post.note,
     isVideo: rows.some((r) => r.kind === 'video'),
@@ -103,6 +121,7 @@ async function write(deps: DraftDeps, brief: Brief, media: AiMedia[]) {
     campaignHashtags: brief.campaign?.hashtags ?? [],
     bannedWords: brief.bannedWords,
     offer: brief.campaign?.offer ?? '',
+    recentHooks: brief.recentPosts.map(({ caption }) => caption.split('\n')[0] ?? ''),
   };
   const attempt = async (feedback: string) => {
     const reply = parse(
@@ -117,6 +136,7 @@ async function write(deps: DraftDeps, brief: Brief, media: AiMedia[]) {
       instagramCaption: join(reply.instagram.hook, reply.instagram.caption),
       facebookCaption: join(reply.facebook.caption, reply.facebook.callToAction),
       hashtags: reply.instagram.hashtags,
+      alternatives: reply.alternatives.slice(0, 2),
     };
     return { reply, captions, checks: applyGuardrails(captions, rules) };
   };

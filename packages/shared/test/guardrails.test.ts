@@ -81,3 +81,85 @@ describe('India time', () => {
     expect(fromLocalInput('tomorrow')).toBeNull();
   });
 });
+
+describe('trimHashtags and generic tags', () => {
+  it('drops generic tags the AI suggested', () => {
+    expect(trimHashtags(['#love', '#HandmadeLamps', '#FYP', '#DiwaliDecor'], [], [])).toEqual([
+      '#HandmadeLamps',
+      '#DiwaliDecor',
+    ]);
+  });
+  it('keeps a generic tag the brand or campaign chose', () => {
+    expect(trimHashtags(['#love'], ['#love'], ['#viral'])).toEqual(['#love', '#viral']);
+  });
+});
+
+describe('applyGuardrails reach checks', () => {
+  it('flags a first line that repeats a recent post, for a retry', () => {
+    const out = applyGuardrails(
+      { ...draft, instagramCaption: 'Light up your home!\nNew range' },
+      { ...rules, recentHooks: ['  light up your HOME ', 'Other'] },
+    );
+    expect(out.issues).toContain('The first line is the same as a recent post. Try a new opening.');
+    expect(out.fixable).toContain(
+      'The first line is the same as a recent post. Try a new opening.',
+    );
+  });
+  it('never matches an empty first line', () => {
+    const out = applyGuardrails(
+      { ...draft, instagramCaption: '\nBody' },
+      { ...rules, recentHooks: [''] },
+    );
+    expect(out.issues.join(' ')).not.toContain('recent post');
+  });
+  it('flags engagement bait, for a retry', () => {
+    const out = applyGuardrails(
+      { ...draft, facebookCaption: 'Tag a friend who needs this!' },
+      rules,
+    );
+    expect(out.issues).toContain(
+      'The caption asks readers to "tag a friend". Try a call to action that fits the post.',
+    );
+    expect(out.fixable).toHaveLength(1);
+  });
+
+  const same =
+    'Two of the caption versions start the same way. Each version should open differently.';
+  it('flags an alternative that opens like the main caption, for a retry', () => {
+    const out = applyGuardrails(
+      {
+        ...draft,
+        instagramCaption: 'Brass lamps are back\nMore',
+        alternatives: ['Brass lamps are BACK!\nX', 'Why a lamp?\nY'],
+      },
+      rules,
+    );
+    expect(out.fixable).toEqual([same]);
+  });
+  it('flags two alternatives that open alike', () => {
+    const out = applyGuardrails(
+      { ...draft, alternatives: ['Same start\nA', 'same start.\nB'] },
+      rules,
+    );
+    expect(out.issues).toEqual([same]);
+  });
+  // guard: passes before and after the change
+  it('is quiet when two versions have empty first lines', () => {
+    const out = applyGuardrails({ ...draft, alternatives: ['\nA', '\nB'] }, rules);
+    expect(out.issues).toEqual([]);
+  });
+
+  it('flags the overlap only once when all three openings match', () => {
+    const out = applyGuardrails(
+      { ...draft, alternatives: ['A short hook', 'A short hook!'] },
+      rules,
+    );
+    expect(out.issues).toEqual([same]);
+    expect(out.fixable).toEqual([same]);
+  });
+
+  // guard: passes before and after the change
+  it('stays quiet without recent hooks', () => {
+    expect(applyGuardrails(draft, rules).issues).toEqual([]);
+  });
+});

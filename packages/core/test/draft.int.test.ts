@@ -1,4 +1,4 @@
-import { eq, schema } from '@cap/db';
+import { and, eq, inArray, schema } from '@cap/db';
 import { type TestDb, withTestDb } from '@cap/db/testing';
 import type { AiNotes } from '@cap/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -108,4 +108,158 @@ describe('runDraft', () => {
     await run(provider, postId);
     expect((await load(postId)).instagramCaption).toBe('Mine');
   });
+});
+
+const at = (min: number) => new Date(Date.UTC(2026, 0, 1, 0, min));
+
+it('shows this brand’s recent posts with their hashtags, newest first, cut short', async () => {
+  const { postId, workspaceId, userId } = await pending();
+  const base = { workspaceId, createdBy: userId, platforms: ['instagram'] };
+  await t.db.insert(schema.posts).values([
+    { ...base, instagramCaption: `Old opening\n${'y'.repeat(400)}`, updatedAt: at(1) },
+    { ...base, instagramCaption: 'Newest caption', hashtags: ['#BrassLamps'], updatedAt: at(2) },
+    { ...base, instagramCaption: '', updatedAt: at(3) },
+  ]);
+  const { provider, requests } = fake(reply());
+  await run(provider, postId);
+  const text = requests[0]?.text ?? '';
+  expect(text).toContain('Newest caption\nHashtags: #BrassLamps');
+  expect(text).toContain('Old opening');
+  expect(text.indexOf('Newest caption')).toBeLessThan(text.indexOf('Old opening'));
+  expect(text).toContain('y'.repeat(288));
+  expect(text).not.toContain('y'.repeat(289));
+});
+
+it('sends only the newest 10, never the post itself, ties broken by id', async () => {
+  const { postId, workspaceId, userId } = await seedPost(t.db, {
+    aiStatus: 'pending',
+    instagramCaption: 'My own earlier draft',
+  });
+  const base = { workspaceId, createdBy: userId, platforms: ['instagram'] };
+  const history = Array.from({ length: 11 }, (_, i) => `History ${String(i).padStart(2, '0')}`);
+  await t.db.insert(schema.posts).values(
+    history.map((caption, i) => ({
+      ...base,
+      instagramCaption: caption,
+      updatedAt: at(10 + i),
+    })),
+  );
+  const tied = await t.db
+    .insert(schema.posts)
+    .values([
+      { ...base, instagramCaption: 'Tie A', updatedAt: at(5) },
+      { ...base, instagramCaption: 'Tie B', updatedAt: at(5) },
+    ])
+    .returning();
+  const { provider, requests } = fake(reply());
+  await run(provider, postId);
+  const text = requests[0]?.text ?? '';
+  expect(text).not.toContain('My own earlier draft');
+  expect(text).toContain('History 10');
+  expect(text).toContain('History 01');
+  expect(text).not.toContain('History 00');
+  expect(text).not.toContain('Tie A');
+  // Rerun with the 11 History posts out of the way to see the tie order.
+  await t.db
+    .update(schema.posts)
+    .set({ instagramCaption: '' })
+    .where(
+      and(
+        eq(schema.posts.workspaceId, workspaceId),
+        inArray(schema.posts.instagramCaption, history),
+      ),
+    );
+  await t.db.update(schema.posts).set({ aiStatus: 'pending' }).where(eq(schema.posts.id, postId));
+  const second = fake(reply());
+  await run(second.provider, postId);
+  const [first, next] = [...tied].sort((a, b) => (a.id < b.id ? 1 : -1));
+  const t2 = second.requests[0]?.text ?? '';
+  expect(t2.indexOf(first?.instagramCaption ?? '?')).toBeGreaterThanOrEqual(0);
+  expect(t2.indexOf(first?.instagramCaption ?? '?')).toBeLessThan(
+    t2.indexOf(next?.instagramCaption ?? '?'),
+  );
+});
+
+it('shows this brand’s history but never another brand’s', async () => {
+  await seedPost(t.db, { instagramCaption: 'Secret other brand caption' });
+  const { postId, workspaceId, userId } = await pending();
+  await t.db.insert(schema.posts).values({
+    workspaceId,
+    createdBy: userId,
+    platforms: ['instagram'],
+    instagramCaption: 'Our own last post',
+  });
+  const { provider, requests } = fake(reply());
+  await run(provider, postId);
+  expect(requests[0]?.text).toContain('Our own last post');
+  expect(requests[0]?.text).not.toContain('Secret other brand caption');
+});
+
+// guard: passes before and after the change
+it('has no recent-posts block for a brand’s first post', async () => {
+  const { postId } = await pending();
+  const { provider, requests } = fake(reply());
+  await run(provider, postId);
+  expect(requests[0]?.text).not.toContain('Recent posts');
+});
+
+it('retries once when the first line repeats a recent post', async () => {
+  const { postId, workspaceId, userId } = await pending();
+  await t.db.insert(schema.posts).values({
+    workspaceId,
+    createdBy: userId,
+    platforms: ['instagram'],
+    instagramCaption: 'Light up your home\n\nLast week',
+  });
+  const { provider, requests } = fake(reply(), reply({ hook: 'A brand new opening' }));
+  await run(provider, postId);
+  expect(requests).toHaveLength(2);
+  expect(requests[1]?.text).toContain('same as a recent post');
+  const p = await load(postId);
+  expect(p.instagramCaption).toContain('A brand new opening');
+  expect((p.ai as AiNotes).issues.join(' ')).not.toContain('same as a recent post');
+});
+
+it('keeps the warning when the retry still repeats the opening', async () => {
+  const { postId, workspaceId, userId } = await pending();
+  await t.db.insert(schema.posts).values({
+    workspaceId,
+    createdBy: userId,
+    platforms: ['instagram'],
+    instagramCaption: 'Light up your home\n\nLast week',
+  });
+  const { provider, requests } = fake(reply(), reply());
+  await run(provider, postId);
+  expect(requests).toHaveLength(2);
+  const p = await load(postId);
+  expect(p.aiStatus).toBe('done');
+  expect(p.instagramCaption).toContain('Light up your home');
+  expect((p.ai as AiNotes).issues).toContain(
+    'The first line is the same as a recent post. Try a new opening.',
+  );
+});
+
+it('retries once when the alternatives open like the main caption', async () => {
+  const { postId } = await pending();
+  const alike = JSON.parse(reply());
+  alike.alternatives = ['Light up your home\nagain', 'Why brass?\nBecause'];
+  const { provider, requests } = fake(JSON.stringify(alike), reply());
+  await run(provider, postId);
+  expect(requests).toHaveLength(2);
+  expect(requests[1]?.text).toContain('start the same way');
+});
+
+it('keeps the warning when the retry still has matching alternative openings', async () => {
+  const { postId } = await pending();
+  const alike = JSON.parse(reply());
+  alike.alternatives = ['Light up your home\nagain', 'Why brass?\nBecause'];
+  const { provider, requests } = fake(JSON.stringify(alike));
+  await run(provider, postId);
+  expect(requests).toHaveLength(2);
+  const p = await load(postId);
+  expect(p.aiStatus).toBe('done');
+  expect((p.ai as AiNotes).alternatives).toEqual(alike.alternatives);
+  expect((p.ai as AiNotes).issues).toContain(
+    'Two of the caption versions start the same way. Each version should open differently.',
+  );
 });

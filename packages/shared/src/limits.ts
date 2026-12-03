@@ -52,3 +52,44 @@ export const RISKY_CLAIMS = [
   'number one',
   '#1',
 ] as const;
+
+/** How many of the brand's recent posts a draft sees, and how much of each. */
+export const DRAFTS = { recentCaptions: 10, recentCaptionChars: 300 } as const;
+
+/** Tags too broad to help anyone find a post; dropped when the AI suggests them, kept when the brand or campaign chose them. */
+export const GENERIC_HASHTAGS = [
+  'love',
+  'instagood',
+  'photooftheday',
+  'instadaily',
+  'follow',
+  'followme',
+  'followforfollow',
+  'like4like',
+  'likeforlikes',
+  'viral',
+  'trending',
+  'explore',
+  'explorepage',
+  'fyp',
+  'foryou',
+  'reels',
+  'reelsinstagram',
+  'instagram',
+  'picoftheday',
+  'happy',
+] as const;
+
+/** Phrases Meta treats as engagement bait; a draft using one is retried once. */
+export const ENGAGEMENT_BAIT = [
+  'tag a friend',
+  'tag your friends',
+  'like and share',
+  'like & share',
+  'share this post',
+  'comment yes',
+  'comment below if',
+  'double tap',
+  'follow for more',
+  'link in bio to win',
+] as const;
