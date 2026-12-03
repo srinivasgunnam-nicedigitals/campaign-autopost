@@ -4,10 +4,12 @@ import {
   can,
   LIMITS,
   type PostDetail,
+  type PostMetrics,
   type PostPlatform,
   type PostStatus,
   type PostSummary,
   type Role,
+  sumMetrics,
   type TargetStatus,
 } from '@cap/shared';
 import type { Tx } from '../audit.js';
@@ -135,7 +137,20 @@ const joined = (db: Db) =>
     .innerJoin(schema.users, eq(schema.users.id, schema.posts.createdBy))
     .leftJoin(schema.campaigns, eq(schema.campaigns.id, schema.posts.campaignId));
 
-const toSummary = (r: Joined, media: { kind: string }[]): PostSummary => ({
+type TargetRow = typeof schema.postTargets.$inferSelect;
+
+/** When the first platform had it, and every platform's numbers added together. */
+function results(targets: TargetRow[]): Pick<PostSummary, 'publishedAt' | 'metrics'> {
+  const times = targets
+    .map((t) => t.publishedAt?.getTime())
+    .filter((t): t is number => t !== undefined);
+  return {
+    publishedAt: times.length > 0 ? new Date(Math.min(...times)).toISOString() : null,
+    metrics: sumMetrics(targets.map((t) => (t.metrics as PostMetrics | null) ?? null)),
+  };
+}
+
+const toSummary = (r: Joined, media: { kind: string }[], targets: TargetRow[]): PostSummary => ({
   id: r.post.id,
   status: r.post.status as PostStatus,
   campaignName: r.campaignName,
@@ -145,6 +160,7 @@ const toSummary = (r: Joined, media: { kind: string }[]): PostSummary => ({
   authorName: r.authorName ?? r.authorEmail,
   mediaKind: kindOf(media),
   sendBackNote: r.post.sendBackNote,
+  ...results(targets),
 });
 
 export async function listPosts(db: Db, workspaceId: string): Promise<PostSummary[]> {
@@ -162,10 +178,20 @@ export async function listPosts(db: Db, workspaceId: string): Promise<PostSummar
         rows.map((r) => r.post.id),
       ),
     );
+  const targets = await db
+    .select()
+    .from(schema.postTargets)
+    .where(
+      inArray(
+        schema.postTargets.postId,
+        rows.map((r) => r.post.id),
+      ),
+    );
   return rows.map((r) =>
     toSummary(
       r,
       media.filter((m) => m.postId === r.post.id),
+      targets.filter((t) => t.postId === r.post.id),
     ),
   );
 }
@@ -192,7 +218,7 @@ export async function postDetail(
     .where(eq(schema.postTargets.postId, post.id))
     .orderBy(asc(schema.postTargets.platform));
   return {
-    ...toSummary(row, media),
+    ...toSummary(row, media, targets),
     campaignId: post.campaignId,
     note: post.note,
     instagramCaption: post.instagramCaption,
@@ -215,6 +241,10 @@ export async function postDetail(
       platform: t.platform as PostPlatform,
       status: t.status as TargetStatus,
       error: t.error,
+      publishedAt: t.publishedAt?.toISOString() ?? null,
+      permalink: t.permalink,
+      metrics: (t.metrics as PostMetrics | null) ?? null,
+      metricsAt: t.metricsAt?.toISOString() ?? null,
     })),
     canApprove: mayApprove(viewer, ws, post.createdBy),
     updatedAt: post.updatedAt.toISOString(),

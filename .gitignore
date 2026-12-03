@@ -5,6 +5,7 @@ node_modules/
 .env.production
 
 .next/
+.next-e2e/
 dist/
 *.tsbuildinfo
 coverage/

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { FormError } from '@/components/auth/FormError';
 import { Card } from '@/components/ui/card';
 import { ApiError, api } from '@/lib/api';
-import { workspacePath } from '@/lib/nav';
+import { postPath, workspacePath } from '@/lib/nav';
 import { postTitle, STATUS_CLASS, STATUS_LABEL } from '@/lib/posts';
 import { cn } from '@/lib/utils';
 
@@ -121,7 +121,7 @@ export function MonthGrid({
               {items.map((p) => (
                 <Link
                   key={p.id}
-                  href={`${workspacePath(slug, 'review')}/${p.id}`}
+                  href={postPath(slug, p.id)}
                   draggable={canSchedule && p.status === 'approved'}
                   onDragStart={() => setDragging(p.id)}
                   title={STATUS_LABEL[p.status]}

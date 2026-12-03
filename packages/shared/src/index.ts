@@ -3,6 +3,7 @@ export const VERSION = '0.1.0';
 export * from './email.js';
 export * from './guardrails.js';
 export * from './limits.js';
+export * from './metrics.js';
 export * from './roles.js';
 export * from './schemas/accounts.js';
 export * from './schemas/auth.js';

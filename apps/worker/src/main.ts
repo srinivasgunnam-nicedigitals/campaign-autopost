@@ -3,11 +3,12 @@ import {
   createAiProvider,
   createGraphClient,
   createStorage,
+  refreshMetrics,
   runDraft,
   runDuePublishes,
 } from '@cap/core';
 import { createDb, sql } from '@cap/db';
-import { AI_QUEUE, type AiDraftJob, type EmailJob } from '@cap/shared';
+import { AI_QUEUE, type AiDraftJob, type EmailJob, METRICS } from '@cap/shared';
 import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { createAlerter } from './alerts.js';
@@ -85,6 +86,7 @@ aiWorker?.on('failed', (job, err) =>
 );
 
 let stopping = false;
+let metricsCheckedAt = 0;
 let ticking: Promise<void> = Promise.resolve();
 let timer: NodeJS.Timeout | undefined;
 
@@ -101,6 +103,12 @@ async function tick() {
       log,
       stopping: () => stopping,
     });
+    // Numbers are read after publishing, in the same loop, so they never hold a post up for long.
+    if (!stopping && Date.now() - metricsCheckedAt >= METRICS.checkEveryMinutes * 60_000) {
+      metricsCheckedAt = Date.now();
+      const read = await refreshMetrics({ db, graph, encKey, log });
+      if (read > 0) log({ msg: 'metrics read', platforms: read });
+    }
     if (HEARTBEAT) await writeFile(HEARTBEAT, new Date().toISOString());
   } catch (err) {
     // Never the message: a query error carries bound values.

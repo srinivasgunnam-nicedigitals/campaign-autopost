@@ -9,6 +9,9 @@ const apiUrl = (process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000').replace
 const NO_REFERRER = { key: 'Referrer-Policy', value: 'no-referrer' };
 
 const config: NextConfig = {
+  // A second server (the e2e one) beside a running `pnpm dev` needs its own build folder:
+  // two servers writing one .next folder serve each other's half-built files.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   reactStrictMode: true,
   poweredByHeader: false,
   // Biome lints this repo; Next's built-in ESLint step has no config to run.

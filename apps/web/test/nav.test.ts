@@ -14,6 +14,7 @@ describe('switchSlugPath', () => {
     ['/w/brand-a/settings', '/w/brand-b/settings'],
     // Below a section is the old brand's record: keep the section only.
     ['/w/brand-a/review/123', '/w/brand-b/review'],
+    ['/w/brand-a/posts/123', '/w/brand-b/posts'],
     ['/w/brand-a', '/w/brand-b/home'],
     ['/w/brand-a/', '/w/brand-b/home'],
     ['/w/brand-a/unknown', '/w/brand-b/home'],
