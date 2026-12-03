@@ -36,8 +36,8 @@ storage, queue and logins. It shares no code, data, accounts or infrastructure w
 | Stack | All TypeScript. Next.js + shadcn/ui dashboard, Fastify API, BullMQ on Redis worker, Postgres 16, MinIO (S3-compatible, must give temporary public links Instagram can fetch). |
 | Hosting | One VPS of its own, Docker Compose, Caddy for HTTPS on its own subdomain, India data centre. Nightly backups copied off the VPS. |
 | Logins | Email + password built into our backend. People join by email invite, sent by the Owner only. |
-| AI | Built from scratch in TypeScript (Phase 2); no prior module exists (an "existing Python AI module" in early drafts never existed). Claude, Gemini or OpenAI behind one setting. English only. Never publishes on its own. Returns: summary of what it sees, per-platform copy, two alternative captions for the approver to pick, list of issues. |
-| Guardrails | Hashtags trimmed to Instagram's limit (5) keeping brand + campaign tags; caption/hook length limits; banned words and risky claims flagged; creative-vs-brief mismatch flagged; one automatic AI retry, the rest to the human. |
+| AI | Built from scratch in TypeScript (Phase 2); no prior module exists (an "existing Python AI module" in early drafts never existed). Claude, Gemini or OpenAI behind one setting. English only. Never publishes on its own. Returns: summary of what it sees, per-platform copy, two alternative captions for the approver to pick, list of issues. Drafts write for search and reach: searchable words in the first line, caption and alt text; specific hashtags (generic ones dropped); the brand's last 10 captions and their hashtags are shown so openings and tag sets vary; engagement bait is flagged. |
+| Guardrails | Hashtags trimmed to Instagram's limit (5) keeping brand + campaign tags; caption/hook length limits; banned words and risky claims flagged; creative-vs-brief mismatch flagged; one automatic AI retry, the rest to the human. Generic hashtags are dropped; repeated Instagram openings and engagement bait are flagged and retried. |
 | A/B | No split testing (organic posts can't be split through the API). Alternatives are a choice for the approver. |
 | Clicks | Meta insights + UTM tags added to campaign links. No link shortener. |
 | Meta access | Standard Access (no App Review) for assets in our Business portfolio or shared with our system user. Fallback if a brand fails: move the brand's assets into our portfolio. Long-lived **system-user token**, encrypted at rest, daily health check. Page tokens are **never stored** — fetched live from the system-user token when needed. |
@@ -102,6 +102,7 @@ Phases 2 and 3 plan: `docs/superpowers/plans/2026-12-03-phase-2-3-posts-ai-publi
    created. Record the result in `docs/progress.md` (create it; dated, newest first).
 
 ### B. Phases 2 and 3: still open
+- Reach-friendly drafts built 2026-12-03 (branch `reach-drafts`); whether reach improves is judged from post results over a few weeks.
 - Add the AI provider and key (`docs/deploy.md`, "Turning on AI drafts") and check a real draft.
   `AI_MODEL` is required for Gemini and OpenAI; Claude has a default.
 - Run the publishing gate on real accounts (`docs/deploy.md` section 10). Instagram must be able to
