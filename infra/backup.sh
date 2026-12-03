@@ -7,11 +7,14 @@
 # 3. remote folders older than KEEP_DAYS are purged; local dated folders are removed
 #
 # Everything goes to stdout/stderr (the container log). Any failure exits non-zero, and the
-# local folder is then kept for inspection.
+# local folder is then kept for inspection (only the newest KEEP_LOCAL, so the disk cannot fill).
+# BACKUP_PING_URL, when set, is called after a good run: a dead-man's switch that raises the
+# alarm when the call stops arriving.
 set -euo pipefail
 
 KEEP_DAYS="${KEEP_DAYS:-14}"
 LOCAL_ROOT=/backups
+KEEP_LOCAL="${KEEP_LOCAL:-2}"
 
 log() { echo "$(date '+%Y-%m-%dT%H:%M:%S%z') backup: $*"; }
 
@@ -33,6 +36,12 @@ done
 
 # Folder names sort by date and are the only thing pruning trusts (object timestamps are the
 # upload times, not the backup time).
+# Folders left by failed runs: keep one fewer than KEEP_LOCAL, because this run adds one.
+for old in $(ls -1d "$LOCAL_ROOT"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9]* 2>/dev/null |
+  sort -r | tail -n "+$KEEP_LOCAL"); do
+  rm -rf "$old"
+done
+
 stamp="$(date '+%Y-%m-%d_%H%M%S')"
 dir="$LOCAL_ROOT/$stamp"
 mkdir -p "$dir/$S3_BUCKET"
@@ -73,5 +82,10 @@ done
 for old in "$LOCAL_ROOT"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9]*; do
   [ -d "$old" ] && rm -rf "$old"
 done
+
+if [ -n "${BACKUP_PING_URL:-}" ]; then
+  # The address can carry a token, so it is never printed.
+  wget -q -T 30 -O /dev/null "$BACKUP_PING_URL" 2>/dev/null || log "warning: the success ping failed"
+fi
 
 log "done $stamp"

@@ -11,10 +11,10 @@ What runs where (all in Docker Compose, `infra/docker-compose.prod.yml`):
 | `caddy` | HTTPS for `APP_DOMAIN` and `media.APP_DOMAIN`, certificates renewed automatically | Yes, ports 80 and 443 only |
 | `web` | the dashboard (Next.js) | Only through Caddy |
 | `api` | the backend (Fastify), `/api/*` | Only through Caddy |
-| `worker` | sends emails from the queue | No |
+| `worker` | publishes due posts, writes AI drafts, sends email | No |
 | `postgres`, `redis`, `minio` | database, queue, file storage | No |
 | `backup` | nightly backup at 02:30 IST | No |
-| `migrate`, `bucket-init` | one-shot jobs (database migrations; creating the storage bucket) | No |
+| `migrate`, `bucket-init` | one-shot jobs (database migrations; creating the storage bucket and the app's storage user) | No |
 
 ## 1. The server
 
@@ -91,6 +91,13 @@ password manager: **losing `TOKEN_ENC_KEY` means the Owner has to reconnect Meta
 | `TOKEN_ENC_KEY` | `openssl rand -base64 32` |
 | `S3_ACCESS_KEY` | `openssl rand -hex 12` |
 | `S3_SECRET_KEY` | `openssl rand -hex 24` |
+| `S3_APP_ACCESS_KEY` | `openssl rand -hex 12` |
+| `S3_APP_SECRET_KEY` | `openssl rand -hex 24` |
+
+`S3_ACCESS_KEY`/`S3_SECRET_KEY` are the storage administrator, used only by MinIO and the backup.
+The app signs with `S3_APP_*`, a user that can only read, write and delete media objects. To
+change the app's secret, edit it and run `dc up -d`. To change its user name, also remove the old
+user, which stays valid until you do.
 
 Then set the rest:
 
@@ -100,6 +107,9 @@ Then set the rest:
   sent through it.
 - `META_GRAPH_VERSION`, `META_BUSINESS_ID`: as used during setup (Task 0).
 - `BACKUP_REMOTE`: set in step 6. Leave the placeholder for now.
+- `BACKUP_PING_URL` (optional, recommended): the address a "dead man's switch" monitor gives you.
+  It is called after each good backup, so the monitor alerts you when a night is missed.
+- `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`: see "Turning on AI drafts" below. Empty means off.
 
 The placeholder for `TOKEN_ENC_KEY` is deliberately invalid: if it is left unchanged, the API
 refuses to start and its log names the setting.
@@ -126,7 +136,8 @@ dc up -d                             # start everything
 dc ps                                # all services "Up"; api, web, minio, postgres, redis "healthy"
 ```
 
-`bucket-init` shows as exited (0): it creates the storage bucket and stops. The API never
+`bucket-init` shows as exited (0): it creates the storage bucket and the app's storage user, then
+stops. It fails, and nothing else starts, if a password still has its `change-me` placeholder. The API never
 migrates on its own; run `migrate` whenever a release says it has a migration (see step 8).
 
 Check from your laptop:
@@ -140,6 +151,19 @@ valid certificate.
 
 If something is not healthy, read its log: `dc logs --tail 100 caddy` (or `api`, `web`, ...).
 Caddy keeps no access log on purpose: invite links carry one-time tokens in the URL.
+
+### Turning on AI drafts
+
+Put these in `.env.production`, then run `dc up -d`. This can be done at any time.
+
+| Setting | Value |
+|---|---|
+| `AI_PROVIDER` | `claude`, `gemini` or `openai` |
+| `AI_API_KEY` | that provider's API key |
+| `AI_MODEL` | optional for `claude`; **required** for `gemini` and `openai` (the model's API name) |
+
+Then make one post with a photo and check that a draft appears. If `api` or `worker` will not
+start after the change, its log names the setting that is wrong.
 
 ## 5. Create the Owner
 
@@ -161,7 +185,7 @@ Every night at **02:30 IST** the `backup` service:
 3. deletes remote folders older than 14 days, then the local copy.
 
 Any failure is written to the `backup` log and the run counts as failed; the local folder is then
-kept on the VPS for inspection.
+kept on the VPS for inspection (the newest two, so failed nights cannot fill the disk).
 
 ### Set up the remote
 
@@ -303,3 +327,18 @@ Phase 1 is done when all of these hold. Record the result, with the date, in `do
 4. **A nightly backup has landed off the VPS once.** The morning after the first night, check
    the log and list the remote (step 6, "Check last night's run"), then run the scratch restore
    check (step 7).
+
+## 10. Publishing gate (real accounts)
+
+Do this with a brand you can post to and delete from.
+
+1. Make a photo post for Instagram and Facebook, approve it for a few minutes ahead, and check
+   both appear once, with the right words and picture.
+2. Repeat with a carousel and with a short video (Reel).
+3. Check the failure path: approve a post for a brand with no Instagram account assigned. The post
+   shows "Did not go out" with the reason, and approvers and Owners get an email.
+4. `dc ps` shows `worker` healthy.
+
+If a post says "We couldn't confirm whether this went out", look at the account before pressing
+Try again: the app never resends by itself when it cannot tell.
+

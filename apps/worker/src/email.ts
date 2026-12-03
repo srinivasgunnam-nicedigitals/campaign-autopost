@@ -1,4 +1,5 @@
 import type { EmailJob } from '@cap/shared';
+import { renderAlert } from './templates/alert.js';
 import { renderInvite } from './templates/invite.js';
 
 export interface Mailer {
@@ -42,6 +43,17 @@ export async function handleEmailJob(
   switch (data.kind) {
     case 'invite': {
       const { subject, text, html } = renderInvite(data);
+      await mailer.send({ to: data.to, subject, text, html });
+      log.info({
+        msg: 'email sent',
+        jobId: job.id,
+        kind: data.kind,
+        domain: data.to.split('@')[1],
+      });
+      return;
+    }
+    case 'alert': {
+      const { subject, text, html } = renderAlert(data);
       await mailer.send({ to: data.to, subject, text, html });
       log.info({
         msg: 'email sent',

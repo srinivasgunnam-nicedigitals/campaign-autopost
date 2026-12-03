@@ -28,7 +28,8 @@ export function readError(status: number, body: unknown): ApiError {
  */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body !== undefined && init.body !== null && !headers.has('content-type')) {
+  // A FormData upload must keep the browser's own multipart header.
+  if (typeof init.body === 'string' && !headers.has('content-type')) {
     headers.set('content-type', 'application/json');
   }
   let res: Response;

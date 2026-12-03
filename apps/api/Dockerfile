@@ -15,11 +15,13 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/worker/package.json apps/worker/
 COPY packages/db/package.json packages/db/
+COPY packages/core/package.json packages/core/
 COPY packages/shared/package.json packages/shared/
 # Dev dependencies stay: the services run TypeScript source through tsx, and migrate needs it too.
 RUN pnpm install --frozen-lockfile --filter "@cap/api..."
 COPY packages/shared packages/shared
 COPY packages/db packages/db
+COPY packages/core packages/core
 COPY apps/api apps/api
 
 FROM ${NODE_IMAGE} AS runtime

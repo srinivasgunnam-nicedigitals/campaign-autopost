@@ -7,4 +7,19 @@ export interface InviteEmailJob {
   workspaceName: string | null;
   link: string;
 }
-export type EmailJob = InviteEmailJob;
+/** Tells a brand's approvers and admins that something about a post needs them. */
+export interface AlertEmailJob {
+  kind: 'alert';
+  to: string;
+  workspaceName: string;
+  subject: string;
+  message: string;
+  link: string;
+}
+export type EmailJob = InviteEmailJob | AlertEmailJob;
+
+/** Jobs on the `ai` queue: write a draft for one post. */
+export const AI_QUEUE = 'ai';
+export interface AiDraftJob {
+  postId: string;
+}

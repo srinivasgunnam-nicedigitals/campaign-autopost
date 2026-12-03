@@ -4,12 +4,14 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { guardPlugin } from './auth/guard.js';
 import { authRoutes } from './auth/routes.js';
+import { brandRoutes } from './brand/routes.js';
 import type { AppDeps } from './deps.js';
 import { inviteRoutes } from './invites/routes.js';
 import { reqSerializer } from './log-redact.js';
 import { metaRoutes } from './meta/routes.js';
 import { dbPlugin } from './plugins/db.js';
 import { errorsPlugin } from './plugins/errors.js';
+import { postRoutes } from './posts/routes.js';
 import { healthRoutes } from './routes/health.js';
 import { workspaceRoutes } from './workspaces/routes.js';
 
@@ -73,5 +75,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(workspaceRoutes, { prefix: '/api' });
   await app.register(inviteRoutes, { prefix: '/api' });
   await app.register(metaRoutes, { prefix: '/api' });
+  await app.register(brandRoutes, { prefix: '/api' });
+  await app.register(postRoutes, { prefix: '/api' });
   return app;
 }

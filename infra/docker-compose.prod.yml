@@ -26,14 +26,19 @@ x-app-env: &app-env
   S3_ENDPOINT: http://minio:9000
   # Presigned links must open from outside (Meta fetches them), so they use the media host.
   S3_PUBLIC_ENDPOINT: https://media.${APP_DOMAIN}
-  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
-  S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+  # The app signs with its own limited MinIO user (see bucket-init), never the root keys.
+  S3_ACCESS_KEY: ${S3_APP_ACCESS_KEY:?set S3_APP_ACCESS_KEY}
+  S3_SECRET_KEY: ${S3_APP_SECRET_KEY:?set S3_APP_SECRET_KEY}
   S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET}
   SMTP_URL: ${SMTP_URL:?set SMTP_URL}
   MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
   META_GRAPH_VERSION: ${META_GRAPH_VERSION:?set META_GRAPH_VERSION}
   META_GRAPH_BASE_URL: ${META_GRAPH_BASE_URL:-https://graph.facebook.com}
   META_BUSINESS_ID: ${META_BUSINESS_ID:?set META_BUSINESS_ID}
+  # AI drafts are off while these are empty.
+  AI_PROVIDER: ${AI_PROVIDER:-}
+  AI_API_KEY: ${AI_API_KEY:-}
+  AI_MODEL: ${AI_MODEL:-}
 
 x-backup-env: &backup-env
   PGHOST: postgres
@@ -45,6 +50,7 @@ x-backup-env: &backup-env
   S3_SECRET_KEY: ${S3_SECRET_KEY}
   S3_BUCKET: ${S3_BUCKET}
   BACKUP_REMOTE: ${BACKUP_REMOTE:?set BACKUP_REMOTE}
+  BACKUP_PING_URL: ${BACKUP_PING_URL:-}
 
 services:
   caddy:
@@ -135,13 +141,25 @@ services:
     image: cap/worker:prod
     restart: unless-stopped
     environment:
-      NODE_ENV: production
-      REDIS_URL: redis://redis:6379
-      SMTP_URL: ${SMTP_URL}
-      MAIL_FROM: ${MAIL_FROM}
+      <<: *app-env
+      HEARTBEAT_FILE: /tmp/heartbeat
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
+      bucket-init:
+        condition: service_completed_successfully
+    # Unhealthy when no publishing round has finished for 15 minutes (a long video can take
+    # several).
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now()-require('node:fs').statSync('/tmp/heartbeat').mtimeMs<900000?0:1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    # Give a send in progress time to finish on restart.
+    stop_grace_period: 3m
     logging: *logging
 
   postgres:
@@ -194,19 +212,19 @@ services:
       retries: 20
     logging: *logging
 
-  # One-shot on every `up`: creates the bucket if missing (private; links are presigned).
+  # One-shot on every `up`: the private bucket and the app's limited user
+  # (infra/bucket-init.sh). It also refuses placeholder passwords.
   bucket-init:
     build:
       context: .
       dockerfile: backup.Dockerfile
     image: cap/backup:prod
     restart: "no"
-    environment: *backup-env
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - >-
-        mc --config-dir /tmp/mc --quiet alias set src "$$S3_ENDPOINT" "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" >/dev/null &&
-        mc --config-dir /tmp/mc --quiet mb --ignore-existing "src/$$S3_BUCKET"
+    environment:
+      <<: *backup-env
+      S3_APP_ACCESS_KEY: ${S3_APP_ACCESS_KEY:?set S3_APP_ACCESS_KEY}
+      S3_APP_SECRET_KEY: ${S3_APP_SECRET_KEY:?set S3_APP_SECRET_KEY}
+    command: ["/usr/local/bin/bucket-init.sh"]
     depends_on:
       minio:
         condition: service_healthy

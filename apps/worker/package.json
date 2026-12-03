@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@cap/core": "workspace:^",
+    "@cap/db": "workspace:^",
     "@cap/shared": "workspace:*",
     "bullmq": "^6.7.10",
     "ioredis": "^6.1.0",

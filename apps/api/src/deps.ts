@@ -11,12 +11,18 @@ export interface EmailQueue {
   enqueue(job: EmailJob): Promise<void>;
 }
 
+export interface AiQueue {
+  enqueue(postId: string): Promise<void>;
+}
+
 export interface AppDeps {
   env: Env;
   db: Db;
   queue: EmailQueue;
   graph: GraphClient;
   storage: Storage;
+  /** Absent when no AI provider and key are configured. */
+  aiQueue?: AiQueue;
   now?: () => Date;
   /** Audit writer; tests inject a failing one to prove a mutation rolls back with its audit row. */
   audit?: typeof recordAudit;

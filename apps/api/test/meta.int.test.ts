@@ -135,6 +135,7 @@ const storage: Storage = {
     if (storageDown) throw Object.assign(new Error('connect ECONNREFUSED'), { name: 'S3Error' });
     puts.push({ key, size: body.length, contentType });
   },
+  getObject: async () => Buffer.alloc(0),
   presignGet: async (key, ttl) => `https://media.example.com/${key}?ttl=${ttl}`,
   deleteObject: async (key) => {
     deletes.push(key);

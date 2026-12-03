@@ -34,6 +34,7 @@ export async function buildTestApp(overrides: Partial<AppDeps> = {}) {
     },
     storage: {
       putObject: async () => {},
+      getObject: async () => Buffer.alloc(0),
       presignGet: async () => 'http://localhost/x',
       deleteObject: async () => {},
     },
