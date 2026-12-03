@@ -124,6 +124,10 @@ export const postTargets = pgTable(
     externalId: text('external_id'),
     error: text('error'),
     publishedAt: at('published_at'),
+    /** Meta's numbers for the post (PostMetrics), read back by the worker. */
+    metrics: jsonb('metrics'),
+    metricsAt: at('metrics_at'),
+    permalink: text('permalink'),
   },
   (t) => [
     unique('post_targets_post_platform_unique').on(t.postId, t.platform),

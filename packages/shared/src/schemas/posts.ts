@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LIMITS } from '../limits.js';
+import type { PostMetrics } from '../metrics.js';
 
 export const POST_PLATFORMS = ['instagram', 'facebook'] as const;
 export type PostPlatform = (typeof POST_PLATFORMS)[number];
@@ -71,6 +72,11 @@ export interface PostTargetView {
   platform: PostPlatform;
   status: TargetStatus;
   error: string | null;
+  publishedAt: string | null;
+  /** The post on Facebook or Instagram, once known. */
+  permalink: string | null;
+  metrics: PostMetrics | null;
+  metricsAt: string | null;
 }
 export interface PostSummary {
   id: string;
@@ -82,6 +88,10 @@ export interface PostSummary {
   authorName: string;
   mediaKind: 'image' | 'video' | 'carousel' | null;
   sendBackNote: string | null;
+  /** When the first platform had it; null until then. */
+  publishedAt: string | null;
+  /** Every platform's numbers added together; null until Meta has reported any. */
+  metrics: PostMetrics | null;
 }
 export interface PostDetail extends PostSummary {
   campaignId: string | null;

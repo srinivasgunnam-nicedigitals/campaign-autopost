@@ -1,7 +1,9 @@
 import type { PostSummary } from '@cap/shared';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { PageHeader } from '@/components/PageHeader';
 import { PostList } from '@/components/posts/PostList';
+import { workspacePath } from '@/lib/nav';
 import { getWorkspace, serverApi } from '@/lib/server-api';
 
 export const metadata: Metadata = { title: 'Review · Campaign Autopost' };
@@ -25,8 +27,10 @@ export default async function ReviewPage({ params }: { params: Promise<{ slug: s
       <PageHeader title="Review" subtitle={workspace.name} />
       {list('Waiting for approval', ['in_review'], 'Nothing is waiting.')}
       {list('Drafts', ['draft'], 'No drafts.')}
-      {list('Did not go out', ['failed'], 'Nothing has failed.')}
-      {list('Scheduled and posted', ['approved', 'published'], 'Nothing scheduled yet.')}
+      <p className="text-sm text-muted-foreground">
+        Scheduled, posted and failed posts, with their results, are in{' '}
+        <Link href={workspacePath(workspace.slug, 'posts')}>Posts</Link>.
+      </p>
     </>
   );
 }

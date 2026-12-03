@@ -46,7 +46,7 @@ storage, queue and logins. It shares no code, data, accounts or infrastructure w
 
 ## Screens (Phase 0 mockups are the target)
 
-Home, New post, Review, Calendar, Inbox, Settings (+ People and Owner tools, Owner only). Plain words on
+Home, New post, Review, Posts (every post with its results; each post's page is `/w/<slug>/posts/<id>`, and old `/review/<id>` links redirect), Calendar, Inbox, Settings (+ People and Owner tools, Owner only). Plain words on
 screen ("Post time", not "cron"); one main button per screen; AI warnings as plain sentences;
 cancel or undo until a post goes live; works on laptop and phone (sidebar stacks above content
 below 820px); touch targets ≥ 44px. Colours: accent `#2563EB`, ink `#18181B`, muted `#52525B`,
@@ -98,6 +98,7 @@ Phases 2 and 3 plan: `docs/superpowers/plans/2026-12-03-phase-2-3-posts-ai-publi
   fetch media from the public `media.` host, so this needs the VPS.
 - Not built: daily token health check; reading Meta's live publishing limit; audio transcripts;
   UI for archiving a brand.
+- Post results: built 2026-12-03 on branch `posts-analytics`. The worker reads each published post's numbers from Meta (`refreshMetrics`, every 10 min for posts whose numbers are over 3 h old, for 30 days; settings in `METRICS` in `limits.ts`) into `post_targets.metrics/metrics_at/permalink`. Never checked against live Meta: the insight metric names (`METRICS.facebookInsights`/`instagramInsights`) may need changing when the gate runs; if Meta refuses them, likes/comments/shares still show and reach shows as missing. Link clicks on campaign URLs (UTM) are not read yet.
 - People access (Owner-only People screen): built 2026-12-03 on branch `people-access`. There is
   no way to delete or disable an account (taking every brand away is the closest), no way to turn
   Owner access on or off from the screen (a new Owner comes from `owner:create`), and no
@@ -154,7 +155,7 @@ All packages are scoped `@cap/*`. Node ≥ 22, ESM only, TypeScript strict (root
 - **Check connection never publishes:** Facebook posts `published=false` and deletes it (a failed delete still counts as ok); Instagram creates a media container from a presigned MinIO image and never publishes; WhatsApp reads the number. Result is HTTP 200 `[{platform, ok, message}]` even for a dead token; ok message is "Ready to post".
 - **Storage:** MinIO, path-style. Presigned GETs are signed against `S3_PUBLIC_ENDPOINT`, which in prod is the dedicated host `https://media.<APP_DOMAIN>` (a `/media/` path prefix broke SigV4 signing — don't go back to it). The media host forwards only GET/HEAD; the MinIO console and admin API are not exposed.
 - **Web specifics:** `API_INTERNAL_URL` is baked in at `next build` (rewrites go into routes-manifest) — pass it as a build arg. Middleware only checks that the `sid` cookie exists; `/login`, `/invite/*`, `/_next`, `/api` and static files are public. The `next` param goes through the `safeNext` open-redirect guard (server and client). Server components call the API through `src/lib/server-api.ts` (server-only, forwards only `sid`, `cache: 'no-store'`, 401 → `/login`, network errors → plain `ApiError`). Error boundaries (`app/error.tsx`, `(app)/error.tsx`, `global-error.tsx`) show "We couldn't load this page" with Try again. Interactive controls stay disabled until hydration (`useHydrated`), and forms POST, so secrets never land in a URL.
-- **Migrations are append-only.** Never edit or renumber an existing migration (0000–0005 exist); add a new one with `pnpm db:generate` and check the snapshot `prevId` chain. Prod runs them with the one-shot `migrate` service; the API never migrates on boot.
+- **Migrations are append-only.** Never edit or renumber an existing migration (0000–0006 exist); add a new one with `pnpm db:generate` and check the snapshot `prevId` chain. Prod runs them with the one-shot `migrate` service; the API never migrates on boot.
 
 ## Commands
 
@@ -180,7 +181,10 @@ pnpm owner:create --email you@company.com   # prints an Owner invite link
 **E2E notes:** use `waitUntil: 'domcontentloaded'`, never `networkidle`. Global setup starts its
 own API (pointed at the Graph stub `e2e/graph-stub.ts`) on `E2E_API_PORT` (default 4000) and
 refuses if the port is busy — stop any dev API first, or use `E2E_API_PORT=4100` and start the web
-dev server with `API_INTERNAL_URL=http://127.0.0.1:4100`. Start the web server yourself. Users and
+dev server with `API_INTERNAL_URL=http://127.0.0.1:4100`. Start the web server yourself; if a
+`pnpm dev` is already running, give the test server its own build folder (`NEXT_DIST_DIR=.next-e2e`
+on both `next build` and `next start`), or the two servers corrupt each other's `.next`. The e2e API
+never gets the `AI_*` settings, so a real AI key in `.env` is never called. Users and
 brands are seeded straight into the dev DB (`e2e/seed.ts`) and archived in teardown. The API-down
 spec runs only with `E2E_API_DOWN=1`. Repeated runs can trip the login/invite rate limits — wait 15 minutes.
 

@@ -1,8 +1,31 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { STUB_BUSINESS_ID, STUB_VERSION, startGraphStub } from './graph-stub';
 
 const apiDir = fileURLToPath(new URL('../../api', import.meta.url));
+const rootEnv = fileURLToPath(new URL('../../../.env', import.meta.url));
+
+/**
+ * The root .env without its AI settings, so the run never calls a paid AI provider and the
+ * screens show their AI-off wording. (Overriding AI_PROVIDER with an empty value does not work
+ * on Windows, where an empty variable is the same as an unset one.)
+ */
+function envWithoutAi(): string {
+  const file = join(tmpdir(), 'cap-e2e.env');
+  const lines = existsSync(rootEnv) ? readFileSync(rootEnv, 'utf8').split(/\r?\n/) : [];
+  writeFileSync(file, lines.filter((l) => !/^\s*AI_/.test(l)).join('\n'), { mode: 0o600 });
+  return file;
+}
+
+/** seed.ts loads the root .env into this process, so its AI settings are dropped here too. */
+function withoutAi(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out = { ...env };
+  for (const key of Object.keys(out)) if (key.startsWith('AI_')) delete out[key];
+  return out;
+}
 
 async function healthy(url: string): Promise<boolean> {
   try {
@@ -36,11 +59,11 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // Node's --env-file never overrides a variable already set, so these win over the root .env.
   const api: ChildProcess = spawn(
     process.execPath,
-    ['--env-file-if-exists=../../.env', '--import', 'tsx', 'src/main.ts'],
+    [`--env-file=${envWithoutAi()}`, '--import', 'tsx', 'src/main.ts'],
     {
       cwd: apiDir,
       env: {
-        ...process.env,
+        ...withoutAi(process.env),
         PORT: String(port),
         META_GRAPH_BASE_URL: stub.url,
         META_GRAPH_VERSION: STUB_VERSION,

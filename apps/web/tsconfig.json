@@ -12,6 +12,14 @@
     "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["next-env.d.ts", "src", "test", "e2e", "next.config.ts", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    "next-env.d.ts",
+    "src",
+    "test",
+    "e2e",
+    "next.config.ts",
+    ".next/types/**/*.ts",
+    ".next-e2e/types/**/*.ts"
+  ],
+  "exclude": ["node_modules", ".next-e2e"]
 }

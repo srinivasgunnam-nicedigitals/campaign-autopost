@@ -28,7 +28,7 @@ async function newPost(page: Page, slug: string) {
     .locator('input[type="file"]')
     .setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: PIXEL });
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page).toHaveURL(/\/review\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/posts\/[0-9a-f-]{36}$/);
 }
 
 test('a creator sends a post for approval and an approver schedules it', async ({ browser }) => {

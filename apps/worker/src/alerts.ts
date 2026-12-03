@@ -30,7 +30,7 @@ export function createAlerter(
           inArray(schema.workspaceMembers.role, ['approver', 'admin']),
         ),
       );
-    const link = `${appUrl.replace(/\/+$/, '')}/w/${encodeURIComponent(ws.slug)}/review/${alert.postId}`;
+    const link = `${appUrl.replace(/\/+$/, '')}/w/${encodeURIComponent(ws.slug)}/posts/${alert.postId}`;
     for (const { email } of people) {
       await enqueue({
         kind: 'alert',

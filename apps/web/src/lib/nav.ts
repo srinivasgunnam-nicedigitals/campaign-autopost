@@ -3,6 +3,7 @@ export const SECTIONS = [
   { segment: 'home', label: 'Home' },
   { segment: 'new', label: 'New post' },
   { segment: 'review', label: 'Review' },
+  { segment: 'posts', label: 'Posts' },
   { segment: 'calendar', label: 'Calendar' },
   { segment: 'inbox', label: 'Inbox' },
   { segment: 'settings', label: 'Settings' },
@@ -10,6 +11,11 @@ export const SECTIONS = [
 
 export function workspacePath(slug: string, segment = 'home'): string {
   return `/w/${encodeURIComponent(slug)}/${segment}`;
+}
+
+/** One post's page. */
+export function postPath(slug: string, id: string): string {
+  return `${workspacePath(slug, 'posts')}/${encodeURIComponent(id)}`;
 }
 
 /**

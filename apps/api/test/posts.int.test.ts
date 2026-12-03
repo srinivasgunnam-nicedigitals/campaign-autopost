@@ -1,5 +1,5 @@
-import { eq, schema } from '@cap/db';
-import type { PostDetail } from '@cap/shared';
+import { and, eq, schema } from '@cap/db';
+import type { PostDetail, PostSummary } from '@cap/shared';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/auth/password.js';
@@ -251,5 +251,64 @@ describe('AI drafts', () => {
     const res = await call('creator', 'POST', `alpha/posts/${p.id}/draft`);
     expect(res.json().aiStatus).toBe('pending');
     expect(queued).toContain(p.id);
+  });
+});
+
+describe('results', () => {
+  it('lists when a post went out and its numbers added across platforms', async () => {
+    const p = await readyPost();
+    await approve('approver', p);
+    const at = new Date('2026-12-01T06:30:00Z');
+    const numbers = (reach: number, likes: number) => ({
+      reach,
+      likes,
+      comments: 1,
+      shares: null,
+      saves: null,
+      clicks: null,
+    });
+    for (const [platform, reach, likes] of [
+      ['instagram', 100, 10],
+      ['facebook', 50, 4],
+    ] as const) {
+      await t.db
+        .update(schema.postTargets)
+        .set({
+          status: 'published',
+          publishedAt: at,
+          metrics: numbers(reach, likes),
+          metricsAt: at,
+          permalink: `https://example.com/${platform}`,
+        })
+        .where(and(eq(schema.postTargets.postId, p.id), eq(schema.postTargets.platform, platform)));
+    }
+    const list = (await call('creator', 'GET', 'alpha/posts')).json() as PostSummary[];
+    const row = must(list.find((x) => x.id === p.id));
+    expect(row.publishedAt).toBe(at.toISOString());
+    expect(row.metrics).toEqual({
+      reach: 150,
+      likes: 14,
+      comments: 2,
+      shares: null,
+      saves: null,
+      clicks: null,
+    });
+    const detail = (await call('creator', 'GET', `alpha/posts/${p.id}`)).json() as PostDetail;
+    const ig = must(detail.targets.find((x) => x.platform === 'instagram'));
+    expect(ig).toMatchObject({
+      publishedAt: at.toISOString(),
+      metricsAt: at.toISOString(),
+      permalink: 'https://example.com/instagram',
+      metrics: numbers(100, 10),
+    });
+  });
+
+  it('has no numbers for a post that has not gone out', async () => {
+    const p = await readyPost();
+    const list = (await call('creator', 'GET', 'alpha/posts')).json() as PostSummary[];
+    expect(must(list.find((x) => x.id === p.id))).toMatchObject({
+      publishedAt: null,
+      metrics: null,
+    });
   });
 });

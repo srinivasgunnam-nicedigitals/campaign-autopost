@@ -162,3 +162,79 @@ export async function retireSeeded(users: SeededUser[]): Promise<void> {
     await db.$client.end();
   }
 }
+
+/**
+ * A posted post on both platforms in `brand`, with the numbers Meta would have reported, plus a
+ * draft, so the Posts screen has something to filter. Rows go when the brand is archived.
+ */
+export async function seedPostedPost(
+  brand: SeededBrand,
+  author: SeededUser,
+  caption: string,
+): Promise<{ postedId: string; draftId: string }> {
+  const db = createDb(databaseUrl());
+  try {
+    const [ws] = await db
+      .select({ id: schema.workspaces.id })
+      .from(schema.workspaces)
+      .where(eq(schema.workspaces.slug, brand.slug));
+    if (!ws) throw new Error(`no brand with slug ${brand.slug}`);
+    const at = new Date(Date.now() - 2 * 86_400_000);
+    const [posted, draft] = await db
+      .insert(schema.posts)
+      .values([
+        {
+          workspaceId: ws.id,
+          createdBy: author.id,
+          platforms: ['instagram', 'facebook'],
+          status: 'published',
+          instagramCaption: caption,
+          facebookCaption: caption,
+          scheduledAt: at,
+        },
+        {
+          workspaceId: ws.id,
+          createdBy: author.id,
+          platforms: ['instagram'],
+          instagramCaption: 'A draft nobody has sent yet',
+        },
+      ])
+      .returning({ id: schema.posts.id });
+    if (!posted || !draft) throw new Error('post insert returned no row');
+    const numbers = (reach: number, likes: number, more: object) => ({
+      reach,
+      likes,
+      comments: 2,
+      shares: 1,
+      saves: null,
+      clicks: null,
+      ...more,
+    });
+    await db.insert(schema.postTargets).values([
+      {
+        postId: posted.id,
+        platform: 'instagram',
+        status: 'published',
+        nextAttemptAt: at,
+        publishedAt: at,
+        externalId: 'e2e-ig',
+        permalink: 'https://www.instagram.com/p/e2e',
+        metrics: numbers(1000, 80, { saves: 5 }),
+        metricsAt: new Date(),
+      },
+      {
+        postId: posted.id,
+        platform: 'facebook',
+        status: 'published',
+        nextAttemptAt: at,
+        publishedAt: at,
+        externalId: 'e2e-fb',
+        metrics: numbers(200, 20, { clicks: 9 }),
+        metricsAt: new Date(),
+      },
+    ]);
+    return { postedId: posted.id, draftId: draft.id };
+  } finally {
+    await db.$client.end();
+  }
+}

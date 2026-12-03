@@ -1,9 +1,9 @@
 import { and, asc, type Db, eq, lt, lte, schema, sql } from '@cap/db';
 import { composeCaption, formatDateTime, type PostPlatform, PUBLISH } from '@cap/shared';
+import { brandAccountToken } from '../account-token.js';
 import { type GraphClient, GraphError } from '../graph.js';
-import { fetchPageToken } from '../page-token.js';
 import type { Storage } from '../storage.js';
-import { decryptToken, TokenKeyError } from '../tokens.js';
+import { TokenKeyError } from '../tokens.js';
 import { PermanentPublishError, UncertainPublishError } from './common.js';
 import { publishFacebook } from './facebook.js';
 import { publishInstagram } from './instagram.js';
@@ -80,29 +80,15 @@ async function claim(db: Db, now: Date): Promise<{ target: Target; post: Post } 
 async function send(deps: PublishDeps, target: Target, post: Post): Promise<string> {
   const { db, graph } = deps;
   const platform = target.platform as PostPlatform;
-  const [account] = await db
-    .select()
-    .from(schema.workspaceAccounts)
-    .where(
-      and(
-        eq(schema.workspaceAccounts.workspaceId, post.workspaceId),
-        eq(schema.workspaceAccounts.platform, platform),
-      ),
-    )
-    .limit(1);
-  if (!account) {
-    throw new PermanentPublishError(`No ${ACCOUNT[platform]} is connected for this brand.`);
+  const found = await brandAccountToken(deps, post.workspaceId, platform);
+  if (!found.ok) {
+    throw new PermanentPublishError(
+      found.reason === 'no_account'
+        ? `No ${ACCOUNT[platform]} is connected for this brand.`
+        : 'The Owner needs to assign this account again.',
+    );
   }
-  const [connection] = await db
-    .select()
-    .from(schema.metaConnections)
-    .where(eq(schema.metaConnections.id, account.connectionId));
-  const pageId = platform === 'instagram' ? account.linkedPageId : account.externalId;
-  if (!connection || !pageId) {
-    throw new PermanentPublishError('The Owner needs to assign this account again.');
-  }
-  const systemToken = decryptToken(connection.tokenEnc, deps.encKey);
-  const token = await fetchPageToken(graph, pageId, systemToken);
+  const { token } = found;
 
   const [campaign] = post.campaignId
     ? await db.select().from(schema.campaigns).where(eq(schema.campaigns.id, post.campaignId))
@@ -122,7 +108,7 @@ async function send(deps: PublishDeps, target: Target, post: Post): Promise<stri
   const publish = platform === 'instagram' ? publishInstagram : publishFacebook;
   return publish({
     graph,
-    accountId: account.externalId,
+    accountId: found.accountId,
     token,
     media,
     altText: post.altText,

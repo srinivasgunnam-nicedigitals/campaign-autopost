@@ -21,6 +21,24 @@ export const PUBLISH = {
   staleClaimMinutes: 30,
 } as const;
 
+/** Reading a published post's numbers back from Meta. */
+export const METRICS = {
+  /** How often the worker looks for posts whose numbers are due. */
+  checkEveryMinutes: 10,
+  /** How old a post's numbers may get before they are read again. */
+  refreshEveryHours: 3,
+  /** After this many days a post's numbers stop changing much, so they are left as they are. */
+  forDays: 30,
+  /** Platforms read per check, so a big backlog never floods Meta. */
+  perCheck: 40,
+  /**
+   * Meta's names for the insights read. Meta renames these from time to time: if it refuses
+   * them, likes, comments and shares are still read and reach shows as not available.
+   */
+  facebookInsights: ['post_impressions_unique', 'post_clicks'],
+  instagramInsights: ['reach', 'saved', 'shares'],
+} as const;
+
 export const RISKY_CLAIMS = [
   'guaranteed',
   'guarantee',

@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiError, api } from '@/lib/api';
-import { workspacePath } from '@/lib/nav';
+import { postPath, workspacePath } from '@/lib/nav';
 import { PLATFORM_LABEL } from '@/lib/posts';
 import { useHydrated } from '@/lib/use-hydrated';
 
@@ -71,7 +71,7 @@ export function NewPostForm({
       }
       // The post is saved by now, so a draft that cannot start is shown on the next screen.
       if (aiEnabled) await api(`${base}/${id}/draft`, { method: 'POST' }).catch(() => {});
-      router.push(`${workspacePath(slug, 'review')}/${id}`);
+      router.push(postPath(slug, id));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
       setBusy(null);

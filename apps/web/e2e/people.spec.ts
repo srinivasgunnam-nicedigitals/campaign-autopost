@@ -71,7 +71,7 @@ test('the Owner decides which brands a person can switch between', async ({ page
   await openSwitcher(theirs);
   await expect(theirs.getByRole('menuitemradio')).toHaveCount(2);
   await theirs.keyboard.press('Escape');
-  await expect(theirs.getByRole('link', { name: 'People' })).toHaveCount(0);
+  await expect(theirs.getByRole('link', { name: 'People', exact: true })).toHaveCount(0);
   expect((await theirs.goto('/owner/people', { waitUntil: 'domcontentloaded' }))?.status()).toBe(
     404,
   );

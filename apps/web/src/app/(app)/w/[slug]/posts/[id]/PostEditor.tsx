@@ -12,6 +12,7 @@ import {
   type Role,
   toLocalInput,
 } from '@cap/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { FormError } from '@/components/auth/FormError';
@@ -27,6 +28,7 @@ import { workspacePath } from '@/lib/nav';
 import { PLATFORM_LABEL, postKind, postTitle, STATUS_LABEL, toHashtags } from '@/lib/posts';
 import { useHydrated } from '@/lib/use-hydrated';
 import { Preview } from './Preview';
+import { Results } from './Results';
 
 const fieldsOf = (p: PostDetail) => ({
   instagramCaption: p.instagramCaption,
@@ -213,12 +215,19 @@ export function PostEditor({
 
   return (
     <>
+      <Link
+        href={workspacePath(slug, 'posts')}
+        className="-mb-3 flex min-h-11 w-fit items-center text-sm text-muted-foreground"
+      >
+        ← All posts
+      </Link>
       <PageHeader
         title={`${postTitle(post)} · ${postKind(post)}`}
         subtitle={`From ${post.authorName} · ${where} · ${STATUS_LABEL[post.status]}${
           post.platforms.length > 1 ? ' · one approval covers both' : ''
         }`}
       />
+      <Results targets={post.targets} />
       {post.sendBackNote && post.status === 'draft' ? (
         <p className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3.5 text-sm text-[#78350F]">
           <strong>Sent back:</strong> {post.sendBackNote}
@@ -431,7 +440,7 @@ export function PostEditor({
                   if (!window.confirm('Delete this post?')) return;
                   void run(async () => {
                     await send('', 'DELETE');
-                    router.push(workspacePath(slug, 'review'));
+                    router.push(workspacePath(slug, 'posts'));
                   });
                 }}
               >
