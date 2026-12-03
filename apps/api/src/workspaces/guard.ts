@@ -25,6 +25,13 @@ export const forbidden = (reply: FastifyReply) =>
     .status(403)
     .send({ error: { code: 'forbidden', message: "You don't have permission to do that" } });
 
+/** For routes above every brand: the Owner only. Run after `requireUser`. */
+export async function requireOwner(req: FastifyRequest, reply: FastifyReply) {
+  if (!req.user || !can({ isOwner: req.user.isOwner, role: null }, 'team.manage')) {
+    return forbidden(reply);
+  }
+}
+
 /**
  * Per-request guard for routes with `:slug`. Run after `requireUser`. Membership is read
  * from the database every time (no cache), so a removed member loses access at once.

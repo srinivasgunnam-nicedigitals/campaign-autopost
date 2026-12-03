@@ -25,8 +25,12 @@ export function switchSlugPath(pathname: string, newSlug: string): string {
 
 /** True when `pathname` is `href` or a page below it. */
 export function isActivePath(pathname: string, href: string): boolean {
+  // People sits under /owner but has its own menu entry.
+  if (href === OWNER_PATH) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 /** The Owner's tools, above every brand. */
 export const OWNER_PATH = '/owner';
+/** Who may use the product and which brands they get (Owner only). */
+export const PEOPLE_PATH = '/owner/people';

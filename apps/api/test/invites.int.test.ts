@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { eq, schema } from '@cap/db';
 import type { EmailJob } from '@cap/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { recordAudit } from '../src/audit.js';
 import { hashPassword } from '../src/auth/password.js';
+import { createInvite } from '../src/invites/service.js';
 import { buildTestApp } from './helpers/app.js';
 
 function must<T>(v: T | undefined | null): T {
@@ -45,6 +47,11 @@ const call = (who: string, method: 'GET' | 'POST', url: string, payload?: object
 const anon = (method: 'GET' | 'POST', url: string, payload?: object) =>
   t.app.inject({ method, url, payload });
 
+/** The Owner invites one address to Alpha. */
+const send = (email: string, role = 'creator') =>
+  call('owner', 'POST', '/api/people/invites', { email, brands: [{ workspaceId: wsId, role }] });
+const sendOwner = (email: string) =>
+  createInvite(t.db, recordAudit, { actorId: null, kind: 'owner', brands: [], email, now: clock });
 const tokenOf = (job: EmailJob) => must(job.link.split('/invite/')[1]);
 const lastJob = () => must(jobs[jobs.length - 1]);
 const auditCount = async (action: string) =>
@@ -63,16 +70,15 @@ beforeAll(async () => {
   });
   clock = new Date();
   await mkUser('owner', true);
-  for (const k of ['admin1', 'creator1', 'outsider']) await mkUser(k);
+  await mkUser('creator1');
   const [w] = await t.db
     .insert(schema.workspaces)
     .values({ name: 'Alpha & Co', slug: 'alpha' })
     .returning();
   wsId = must(w).id;
-  await t.db.insert(schema.workspaceMembers).values([
-    { workspaceId: wsId, userId: must(ids.admin1), role: 'admin' },
-    { workspaceId: wsId, userId: must(ids.creator1), role: 'creator' },
-  ]);
+  await t.db
+    .insert(schema.workspaceMembers)
+    .values({ workspaceId: wsId, userId: must(ids.creator1), role: 'creator' });
 });
 afterAll(async () => {
   await t.teardown();
@@ -81,17 +87,14 @@ afterAll(async () => {
 describe('creating invites', () => {
   it('enqueues one job with the right link and stores only the hash', async () => {
     jobs.length = 0;
-    const res = await call('admin1', 'POST', '/api/workspaces/alpha/invites', {
-      email: 'New1@Example.com',
-      role: 'creator',
-    });
+    const res = await send('New1@Example.com');
     expect(res.statusCode).toBe(201);
     expect(jobs).toHaveLength(1);
     const job = lastJob();
     expect(job).toMatchObject({
       kind: 'invite',
       to: 'new1@example.com',
-      inviterName: 'admin1',
+      inviterName: 'owner',
       workspaceName: 'Alpha & Co',
     });
     expect(job.link.startsWith('http://localhost:3000/invite/')).toBe(true);
@@ -101,88 +104,28 @@ describe('creating invites', () => {
       .select()
       .from(schema.invites)
       .where(eq(schema.invites.tokenHash, hash));
-    expect(row?.workspaceId).toBe(wsId);
-    expect(row?.role).toBe('creator');
+    expect(row?.kind).toBe('brands');
     expect(row?.expiresAt.getTime()).toBe(clock.getTime() + WEEK);
     expect(JSON.stringify(await t.db.select().from(schema.invites))).not.toContain(token);
     expect(await auditCount('invite.create')).toBeGreaterThan(0);
-  });
-
-  it('is forbidden for a creator and 404 for a non-member', async () => {
-    jobs.length = 0;
-    const body = { email: 'x@example.com', role: 'creator' };
-    expect((await call('creator1', 'POST', '/api/workspaces/alpha/invites', body)).statusCode).toBe(
-      403,
-    );
-    expect((await call('outsider', 'POST', '/api/workspaces/alpha/invites', body)).statusCode).toBe(
-      404,
-    );
-    expect(jobs).toHaveLength(0);
-  });
-
-  it('rejects an email that is already a member with 409', async () => {
-    const res = await call('admin1', 'POST', '/api/workspaces/alpha/invites', {
-      email: 'creator1@example.com',
-      role: 'creator',
-    });
-    expect(res.statusCode).toBe(409);
-    expect(res.json().error).toEqual({
-      code: 'already_member',
-      message: "Already on this brand's team",
-    });
-  });
-
-  it('replaces a pending invite for the same email and brand', async () => {
-    jobs.length = 0;
-    const body = { email: 'twice@example.com', role: 'creator' };
-    await call('admin1', 'POST', '/api/workspaces/alpha/invites', body);
-    const first = tokenOf(lastJob());
-    await call('admin1', 'POST', '/api/workspaces/alpha/invites', body);
-    const second = tokenOf(lastJob());
-    expect((await anon('GET', `/api/invites/${first}`)).statusCode).toBe(410);
-    expect((await anon('GET', `/api/invites/${second}`)).statusCode).toBe(200);
-  });
-
-  it('two concurrent re-invites leave exactly one live token', async () => {
-    jobs.length = 0;
-    const body = { email: 'conc@example.com', role: 'creator' };
-    const res = await Promise.all([
-      call('admin1', 'POST', '/api/workspaces/alpha/invites', body),
-      call('admin1', 'POST', '/api/workspaces/alpha/invites', body),
-    ]);
-    expect(res.map((r) => r.statusCode)).toEqual([201, 201]);
-    expect(jobs).toHaveLength(2);
-    const live = [];
-    for (const j of jobs) live.push((await anon('GET', `/api/invites/${tokenOf(j)}`)).statusCode);
-    expect(live.sort()).toEqual([200, 410]);
-  });
-
-  it('only the Owner can create an Owner invite', async () => {
-    jobs.length = 0;
-    expect(
-      (await call('admin1', 'POST', '/api/invites/owner', { email: 'o@example.com' })).statusCode,
-    ).toBe(403);
-    const res = await call('owner', 'POST', '/api/invites/owner', { email: 'o@example.com' });
-    expect(res.statusCode).toBe(201);
-    expect(lastJob().workspaceName).toBeNull();
   });
 });
 
 describe('looking up and accepting', () => {
   async function invite(email: string, role = 'creator') {
     jobs.length = 0;
-    const res = await call('admin1', 'POST', '/api/workspaces/alpha/invites', { email, role });
+    const res = await send(email, role);
     expect(res.statusCode).toBe(201);
     return tokenOf(lastJob());
   }
 
-  it('GET returns the email, brand and role; unknown token is 410', async () => {
+  it('GET returns the email, kind and brands; unknown token is 410', async () => {
     const token = await invite('look@example.com', 'approver');
     const res = await anon('GET', `/api/invites/${token}`);
     expect(res.json()).toEqual({
       email: 'look@example.com',
-      workspaceName: 'Alpha & Co',
-      role: 'approver',
+      kind: 'brands',
+      brands: [{ name: 'Alpha & Co', role: 'approver' }],
     });
     const bad = await anon('GET', '/api/invites/nope');
     expect(bad.statusCode).toBe(410);
@@ -251,31 +194,30 @@ describe('looking up and accepting', () => {
   });
 
   it('an existing account must be logged in as that user (409 login_required)', async () => {
-    const token = await invite('outsider@example.com');
+    const token = await invite('joiner@example.com');
+    await mkUser('joiner');
     const anonRes = await anon('POST', `/api/invites/${token}/accept`, {});
     expect(anonRes.statusCode).toBe(409);
     expect(anonRes.json().error).toEqual({
       code: 'login_required',
-      message: 'Log in as outsider@example.com to accept this invite',
+      message: 'Log in as joiner@example.com to accept this invite',
     });
     const wrong = await call('creator1', 'POST', `/api/invites/${token}/accept`, {});
     expect(wrong.statusCode).toBe(409);
     expect(wrong.json().error.code).toBe('login_required');
     // Not consumed, not attached.
     expect((await anon('GET', `/api/invites/${token}`)).statusCode).toBe(200);
-    const right = await call('outsider', 'POST', `/api/invites/${token}/accept`, {});
+    const right = await call('joiner', 'POST', `/api/invites/${token}/accept`, {});
     expect(right.statusCode).toBe(200);
     const members = await t.db
       .select()
       .from(schema.workspaceMembers)
-      .where(eq(schema.workspaceMembers.userId, must(ids.outsider)));
+      .where(eq(schema.workspaceMembers.userId, must(ids.joiner)));
     expect(members.map((m) => m.workspaceId)).toContain(wsId);
   });
 
   it('an Owner invite makes a new user an Owner', async () => {
-    jobs.length = 0;
-    await call('owner', 'POST', '/api/invites/owner', { email: 'boss@example.com' });
-    const token = tokenOf(lastJob());
+    const { token } = await sendOwner('boss@example.com');
     const res = await anon('POST', `/api/invites/${token}/accept`, {
       name: 'Boss',
       password: 'a-long-password',
@@ -334,10 +276,17 @@ describe('logging', () => {
         payload: { email: 'logowner@example.com', password: 'pw-pw-pw-pw' },
       });
       const sid = must(login.cookies.find((c) => c.name === 'sid')).value;
+      const [brand] = await lt.db
+        .insert(schema.workspaces)
+        .values({ name: 'Log', slug: 'log' })
+        .returning();
       await lt.app.inject({
         method: 'POST',
-        url: '/api/invites/owner',
-        payload: { email: 'logged@example.com' },
+        url: '/api/people/invites',
+        payload: {
+          email: 'logged@example.com',
+          brands: [{ workspaceId: must(brand).id, role: 'creator' }],
+        },
         cookies: { sid },
       });
       const token = tokenOf(must(sent[0]));

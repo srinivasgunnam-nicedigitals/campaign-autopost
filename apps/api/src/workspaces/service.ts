@@ -1,6 +1,5 @@
-import { and, type Db, eq, schema } from '@cap/db';
-import type { Role } from '@cap/shared';
-import type { recordAudit, Tx } from '../audit.js';
+import { type Db, schema } from '@cap/db';
+import type { recordAudit } from '../audit.js';
 
 export type Audit = typeof recordAudit;
 
@@ -74,96 +73,4 @@ export async function createWorkspace(db: Db, audit: Audit, actorId: string, nam
       taken.add(slug);
     }
   }
-}
-
-export class LastAdminError extends Error {}
-
-/** Locks the workspace's admin rows and throws if `userId` is the only admin. */
-async function assertNotLastAdmin(tx: Tx, workspaceId: string, userId: string): Promise<void> {
-  const admins = await tx
-    .select({ userId: schema.workspaceMembers.userId })
-    .from(schema.workspaceMembers)
-    .where(
-      and(
-        eq(schema.workspaceMembers.workspaceId, workspaceId),
-        eq(schema.workspaceMembers.role, 'admin'),
-      ),
-    )
-    .for('update');
-  if (admins.length <= 1 && admins.some((a) => a.userId === userId)) throw new LastAdminError();
-}
-
-/** Taken first by every member mutation so they serialise per workspace in one lock order. */
-async function lockWorkspace(tx: Tx, workspaceId: string): Promise<void> {
-  await tx
-    .select({ id: schema.workspaces.id })
-    .from(schema.workspaces)
-    .where(eq(schema.workspaces.id, workspaceId))
-    .for('update');
-}
-
-async function lockMember(tx: Tx, workspaceId: string, userId: string) {
-  const [m] = await tx
-    .select()
-    .from(schema.workspaceMembers)
-    .where(
-      and(
-        eq(schema.workspaceMembers.workspaceId, workspaceId),
-        eq(schema.workspaceMembers.userId, userId),
-      ),
-    )
-    .for('update');
-  return m;
-}
-
-/** Returns false when the user is not a member. Throws LastAdminError on the last admin. */
-export async function changeRole(
-  db: Db,
-  audit: Audit,
-  p: { actorId: string; workspaceId: string; userId: string; role: Role },
-): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    await lockWorkspace(tx, p.workspaceId);
-    const m = await lockMember(tx, p.workspaceId, p.userId);
-    if (!m) return false;
-    if (m.role === 'admin' && p.role !== 'admin') {
-      await assertNotLastAdmin(tx, p.workspaceId, p.userId);
-    }
-    await tx
-      .update(schema.workspaceMembers)
-      .set({ role: p.role })
-      .where(eq(schema.workspaceMembers.id, m.id));
-    await audit(tx, {
-      actorId: p.actorId,
-      workspaceId: p.workspaceId,
-      action: 'member.role_change',
-      targetType: 'user',
-      targetId: p.userId,
-      detail: { from: m.role, to: p.role },
-    });
-    return true;
-  });
-}
-
-export async function removeMember(
-  db: Db,
-  audit: Audit,
-  p: { actorId: string; workspaceId: string; userId: string },
-): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    await lockWorkspace(tx, p.workspaceId);
-    const m = await lockMember(tx, p.workspaceId, p.userId);
-    if (!m) return false;
-    if (m.role === 'admin') await assertNotLastAdmin(tx, p.workspaceId, p.userId);
-    await tx.delete(schema.workspaceMembers).where(eq(schema.workspaceMembers.id, m.id));
-    await audit(tx, {
-      actorId: p.actorId,
-      workspaceId: p.workspaceId,
-      action: 'member.remove',
-      targetType: 'user',
-      targetId: p.userId,
-      detail: { role: m.role },
-    });
-    return true;
-  });
 }

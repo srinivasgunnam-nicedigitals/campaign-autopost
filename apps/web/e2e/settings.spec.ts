@@ -131,12 +131,8 @@ test('the Owner creates a brand, connects Meta, assigns accounts and checks them
   }
   await expect(assign.getByText('Not assigned')).toHaveCount(0);
 
-  // Invite another Owner: its own card, its own button.
-  const invite = page.getByRole('region', { name: 'Invite another Owner' });
-  const ownerEmail = `e2e-owner-invite-${randomBytes(4).toString('hex')}@example.com`;
-  await invite.getByLabel('Email').fill(ownerEmail);
-  await invite.getByRole('button', { name: 'Send invite' }).click();
-  await expect(invite.getByRole('status')).toHaveText(`Invite sent to ${ownerEmail}.`);
+  // Invites live on People now, not here.
+  await expect(page.getByRole('region', { name: 'Invite another Owner' })).toHaveCount(0);
 
   // Brand B's Settings: the Owner sees everything, and the check runs against the stub.
   await page.goto(`/w/${slug}/settings`, { waitUntil: 'domcontentloaded' });
@@ -163,7 +159,7 @@ test('the Owner creates a brand, connects Meta, assigns accounts and checks them
   await expect(selfApproval).toHaveAttribute('aria-checked', 'true');
 });
 
-test('an admin of the brand manages the team and checks accounts, but has no Owner tools', async ({
+test('an admin of the brand sees the team and checks accounts, but cannot change who is on it', async ({
   page,
 }) => {
   const admin = await seedMember(brandB, 'admin');
@@ -181,39 +177,13 @@ test('an admin of the brand manages the team and checks accounts, but has no Own
   await expect(
     page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Owner tools' }),
   ).toHaveCount(0);
-  await expect(page.getByText('Only admins can change brand settings and the team.')).toHaveCount(
-    0,
-  );
+  await expect(page.getByText('Only admins can change brand settings.')).toHaveCount(0);
 
-  // Role picker: a styled Select, and the change sticks.
-  const creatorRole = team.getByRole('combobox', { name: `Role for ${creator.email}` });
-  await expect(creatorRole).toHaveText('Creator');
-  await creatorRole.click();
-  await page.getByRole('option', { name: 'Approver' }).click();
-  await expect(team.getByRole('status')).toHaveText(`${creator.email} is now an approver.`);
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(creatorRole).toHaveText('Approver');
-  await creatorRole.click();
-  await page.getByRole('option', { name: 'Creator' }).click();
-  await expect(team.getByRole('status')).toHaveText(`${creator.email} is now a creator.`);
-
-  // The last admin cannot step down: the API's message is shown and the picker goes back.
-  const adminRole = team.getByRole('combobox', { name: `Role for ${admin.email}` });
-  await adminRole.click();
-  await page.getByRole('option', { name: 'Creator' }).click();
-  await expect(team.getByRole('alert')).toHaveText('A brand needs at least one admin');
-  await expect(adminRole).toHaveText('Admin');
-
-  // Invite by email: a small dialog with an email and a role.
-  await team.getByRole('button', { name: 'Invite by email' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Invite by email' });
-  const inviteEmail = `e2e-invite-${randomBytes(4).toString('hex')}@example.com`;
-  await dialog.getByLabel('Email').fill(inviteEmail);
-  await dialog.getByRole('combobox', { name: 'Role' }).click();
-  await page.getByRole('option', { name: 'Approver' }).click();
-  await dialog.getByRole('button', { name: 'Send invite' }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(team.getByRole('status')).toHaveText(`Invite sent to ${inviteEmail}.`);
+  // Roles are plain text: no picker, no invite, no way into People.
+  await expect(team.getByText('Creator', { exact: true })).toBeVisible();
+  await expect(team.getByRole('combobox')).toHaveCount(0);
+  await expect(team.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /People/ })).toHaveCount(0);
 
   // /owner is a 404 for anyone but an Owner.
   const res = await page.goto('/owner', { waitUntil: 'domcontentloaded' });
@@ -230,13 +200,13 @@ test('a creator sees Settings read-only', async ({ page }) => {
   await expect(
     page.getByRole('heading', { level: 1, name: `Settings · ${brandB.name}` }),
   ).toBeVisible();
-  await expect(page.getByText('Only admins can change brand settings and the team.')).toBeVisible();
+  await expect(page.getByText('Only admins can change brand settings.')).toBeVisible();
   const team = page.getByRole('region', { name: 'Team' });
   await expect(team.getByText(creator.email)).toBeVisible();
   // Roles as plain text, no picker, no invite.
   await expect(team.getByRole('combobox')).toHaveCount(0);
   await expect(team.getByText('Admin', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Invite by email' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Manage in People' })).toHaveCount(0);
   // No accounts card, so no check; no rename; no switch.
   await expect(page.getByRole('region', { name: 'Connected accounts' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Check connection' })).toHaveCount(0);
@@ -247,7 +217,7 @@ test('a creator sees Settings read-only', async ({ page }) => {
 test('Settings and Owner tools fit a phone without sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await logIn(page, owner);
-  for (const path of [`/w/${brandB.slug}/settings`, '/owner']) {
+  for (const path of [`/w/${brandB.slug}/settings`, '/owner', '/owner/people']) {
     await page.goto(path, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const width = await page.evaluate(() => document.documentElement.scrollWidth);

@@ -1,11 +1,15 @@
 import { eq, inArray, schema } from '@cap/db';
-import { can } from '@cap/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { recordAudit } from '../audit.js';
 import { decryptToken, TokenKeyError } from '../crypto/tokens.js';
-import { forbidden, requireWorkspace, type WorkspaceRow } from '../workspaces/guard.js';
+import {
+  forbidden,
+  requireOwner,
+  requireWorkspace,
+  type WorkspaceRow,
+} from '../workspaces/guard.js';
 import { CHECK_MESSAGES, checkWorkspace } from './check.js';
 import { connectedAt, getConnection, saveConnection } from './connection.js';
 import { type Asset, discoverAssets } from './discover.js';
@@ -49,13 +53,6 @@ export async function metaRoutes(app: FastifyInstance): Promise<void> {
   const audit = () => app.deps.audit ?? recordAudit;
   const now = () => (app.deps.now ?? (() => new Date()))();
   const encKey = () => app.deps.env.TOKEN_ENC_KEY;
-
-  const requireOwner = async (req: FastifyRequest, reply: FastifyReply) => {
-    const user = req.user;
-    if (!user || !can({ isOwner: user.isOwner, role: null }, 'accounts.connect')) {
-      return forbidden(reply);
-    }
-  };
 
   /** Runs discovery with the stored connection; replies and returns null on any failure. */
   async function discover(

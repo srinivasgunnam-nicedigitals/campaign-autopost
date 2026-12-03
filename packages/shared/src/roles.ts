@@ -18,12 +18,12 @@ export const ACTIONS = [
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
-// Owner-only actions (accounts.connect, workspace.create, workspace.selfApproval)
-// appear in no row, so only the Owner short-circuit in `can` grants them.
+// Owner-only actions (team.manage, accounts.connect, workspace.create,
+// workspace.selfApproval) appear in no row, so only the Owner short-circuit in `can` grants them.
 const ROLE_ACTIONS: Record<Role, readonly Action[]> = {
   creator: ['post.create'],
   approver: ['post.create', 'post.approve', 'post.schedule'],
-  admin: ['post.create', 'post.approve', 'post.schedule', 'brand.settings', 'team.manage'],
+  admin: ['post.create', 'post.approve', 'post.schedule', 'brand.settings'],
 };
 
 export interface Actor {

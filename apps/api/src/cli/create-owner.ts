@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createDb, type Db } from '@cap/db';
-import { InviteBody } from '@cap/shared';
+import { Email } from '@cap/shared';
 import { z } from 'zod';
 import { recordAudit } from '../audit.js';
 import { createInvite } from '../invites/service.js';
@@ -15,8 +15,8 @@ import { createInvite } from '../invites/service.js';
 export async function createOwnerInvite(db: Db, email: string, appUrl: string): Promise<string> {
   const { token } = await createInvite(db, recordAudit, {
     actorId: null,
-    workspace: null,
-    role: null,
+    kind: 'owner',
+    brands: [],
     email: email.trim().toLowerCase(),
     now: new Date(),
     auditExtra: { via: 'cli' },
@@ -31,7 +31,7 @@ const CliEnv = z.object({ DATABASE_URL: z.string().min(1), APP_URL: z.string().u
 
 async function main(): Promise<number> {
   const { values } = parseArgs({ options: { email: { type: 'string' } }, strict: false });
-  const email = InviteBody.shape.email.safeParse(values.email);
+  const email = Email.safeParse(values.email);
   if (!email.success) {
     console.error(`Please give a valid email address.\n${USAGE}`);
     return 1;

@@ -10,7 +10,7 @@ function must<T>(v: T | undefined | null): T {
   return v;
 }
 
-let failAudit = false;
+const failAudit = false;
 let t: Awaited<ReturnType<typeof buildTestApp>>;
 const ids: Record<string, string> = {};
 const sids: Record<string, string> = {};
@@ -54,7 +54,7 @@ beforeAll(async () => {
     },
   });
   for (const k of ['owner']) await mkUser(k, true);
-  for (const k of ['admin1', 'admin2', 'creator1', 'approver1', 'other']) await mkUser(k);
+  for (const k of ['admin1', 'creator1', 'approver1', 'other']) await mkUser(k);
   const [a, b] = await t.db
     .insert(schema.workspaces)
     .values([
@@ -183,129 +183,15 @@ describe('patch workspace', () => {
   });
 });
 
-describe('members', () => {
-  it('forbids a creator from changing roles', async () => {
-    const res = await call('creator1', 'PATCH', `/api/workspaces/alpha/members/${ids.approver1}`, {
-      role: 'admin',
-    });
-    expect(res.statusCode).toBe(403);
-  });
-
-  it('changes a role and writes one audit row', async () => {
-    const before = await auditCount('member.role_change');
-    const res = await call('admin1', 'PATCH', `/api/workspaces/alpha/members/${ids.creator1}`, {
-      role: 'approver',
-    });
-    expect(res.statusCode).toBe(200);
-    expect(await auditCount('member.role_change')).toBe(before + 1);
-    await call('admin1', 'PATCH', `/api/workspaces/alpha/members/${ids.creator1}`, {
+describe('removed member routes', () => {
+  it('are gone for everyone, the Owner included', async () => {
+    const url = `/api/workspaces/alpha/members/${ids.creator1}`;
+    expect((await call('owner', 'PATCH', url, { role: 'admin' })).statusCode).toBe(404);
+    expect((await call('owner', 'DELETE', url)).statusCode).toBe(404);
+    const invited = await call('owner', 'POST', '/api/workspaces/alpha/invites', {
+      email: 'x@example.com',
       role: 'creator',
     });
-  });
-
-  it('refuses to demote or remove the last admin, even for the Owner', async () => {
-    const msg = { code: 'last_admin', message: 'A brand needs at least one admin' };
-    const demote = await call('admin1', 'PATCH', `/api/workspaces/alpha/members/${ids.admin1}`, {
-      role: 'creator',
-    });
-    expect(demote.statusCode).toBe(409);
-    expect(demote.json().error).toEqual(msg);
-    const remove = await call('owner', 'DELETE', `/api/workspaces/alpha/members/${ids.admin1}`);
-    expect(remove.statusCode).toBe(409);
-    expect(remove.json().error).toEqual(msg);
-    const ownerDemote = await call(
-      'owner',
-      'PATCH',
-      `/api/workspaces/alpha/members/${ids.admin1}`,
-      {
-        role: 'approver',
-      },
-    );
-    expect(ownerDemote.statusCode).toBe(409);
-  });
-
-  it('allows removing an admin when another remains, and the removed member gets 404 next', async () => {
-    await call('admin1', 'PATCH', `/api/workspaces/alpha/members/${ids.approver1}`, {
-      role: 'admin',
-    });
-    expect((await call('approver1', 'GET', '/api/workspaces/alpha')).statusCode).toBe(200);
-    const before = await auditCount('member.remove');
-    const res = await call('admin1', 'DELETE', `/api/workspaces/alpha/members/${ids.approver1}`);
-    expect(res.statusCode).toBe(200);
-    expect(await auditCount('member.remove')).toBe(before + 1);
-    expect((await call('approver1', 'GET', '/api/workspaces/alpha')).statusCode).toBe(404);
-  });
-
-  it('404s a user who is not a member of the brand', async () => {
-    const res = await call('admin1', 'DELETE', `/api/workspaces/alpha/members/${ids.other}`);
-    expect(res.statusCode).toBe(404);
-  });
-
-  it('rolls the change back when the audit write fails', async () => {
-    failAudit = true;
-    try {
-      const res = await call('admin1', 'PATCH', `/api/workspaces/alpha/members/${ids.creator1}`, {
-        role: 'approver',
-      });
-      expect(res.statusCode).toBe(500);
-    } finally {
-      failAudit = false;
-    }
-    const [m] = await t.db
-      .select()
-      .from(schema.workspaceMembers)
-      .where(eq(schema.workspaceMembers.userId, must(ids.creator1)));
-    expect(must(m).role).toBe('creator');
-  });
-});
-
-describe('concurrent last-admin protection', () => {
-  async function twoAdmins(slug: string) {
-    const [w] = await t.db.insert(schema.workspaces).values({ name: slug, slug }).returning();
-    const wid = must(w).id;
-    await t.db.insert(schema.workspaceMembers).values([
-      { workspaceId: wid, userId: must(ids.admin1), role: 'admin' },
-      { workspaceId: wid, userId: must(ids.admin2), role: 'admin' },
-    ]);
-    return wid;
-  }
-  const adminCount = async (wid: string) =>
-    (
-      await t.db
-        .select()
-        .from(schema.workspaceMembers)
-        .where(eq(schema.workspaceMembers.workspaceId, wid))
-    ).filter((m) => m.role === 'admin').length;
-
-  it('two simultaneous demotions: one 200, one 409, one admin left', async () => {
-    for (let i = 0; i < 5; i++) {
-      const slug = `race-demote-${i}`;
-      const wid = await twoAdmins(slug);
-      const res = await Promise.all([
-        call('owner', 'PATCH', `/api/workspaces/${slug}/members/${ids.admin1}`, {
-          role: 'creator',
-        }),
-        call('owner', 'PATCH', `/api/workspaces/${slug}/members/${ids.admin2}`, {
-          role: 'creator',
-        }),
-      ]);
-      expect(res.map((r) => r.statusCode).sort()).toEqual([200, 409]);
-      expect(await adminCount(wid)).toBe(1);
-    }
-  });
-
-  it('one demotion racing one removal: one 200, one 409, one admin left', async () => {
-    for (let i = 0; i < 5; i++) {
-      const slug = `race-mixed-${i}`;
-      const wid = await twoAdmins(slug);
-      const res = await Promise.all([
-        call('owner', 'PATCH', `/api/workspaces/${slug}/members/${ids.admin1}`, {
-          role: 'creator',
-        }),
-        call('owner', 'DELETE', `/api/workspaces/${slug}/members/${ids.admin2}`),
-      ]);
-      expect(res.map((r) => r.statusCode).sort()).toEqual([200, 409]);
-      expect(await adminCount(wid)).toBe(1);
-    }
+    expect(invited.statusCode).toBe(404);
   });
 });

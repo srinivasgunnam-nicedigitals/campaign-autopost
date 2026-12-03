@@ -1,6 +1,6 @@
 'use client';
 
-import { AcceptInviteBody, type Me } from '@cap/shared';
+import { AcceptInviteBody, type Me, type Role } from '@cap/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -9,12 +9,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError, api } from '@/lib/api';
+import { listNames, ROLE_LABEL } from '@/lib/settings';
 import { FormError } from './FormError';
 
 interface InvitePreview {
   email: string;
-  workspaceName: string | null;
-  role: string | null;
+  kind: 'owner' | 'brands';
+  brands: { name: string; role: Role }[];
 }
 
 const EXPIRED = 'This invite link has expired or was already used';
@@ -26,8 +27,6 @@ type State =
   | { kind: 'failed'; message: string }
   // signedIn: already logged in as the invited address, so no name or password is needed.
   | { kind: 'ready'; invite: InvitePreview; signedIn: boolean };
-
-const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * The token stays in the URL the person already has. It is sent only to our own API and is
@@ -129,13 +128,17 @@ export function InviteForm({ token }: { token: string }) {
     <Card>
       <CardHeader>
         <CardTitle>
-          {invite.workspaceName
-            ? `You're invited to ${invite.workspaceName}`
-            : "You're invited as an Owner"}
+          {invite.kind === 'owner'
+            ? "You're invited as an Owner"
+            : invite.brands.length > 0
+              ? `You're invited to ${listNames(invite.brands.map((x) => x.name))}`
+              : "You're invited"}
         </CardTitle>
         <CardDescription>
-          {invite.workspaceName && invite.role
-            ? `You'll join as ${capitalise(invite.role)}, with the email ${invite.email}.`
+          {invite.brands.length > 0
+            ? `You'll join ${listNames(
+                invite.brands.map((x) => `${x.name} as ${ROLE_LABEL[x.role]}`),
+              )}, with the email ${invite.email}.`
             : `For the email ${invite.email}.`}
         </CardDescription>
       </CardHeader>

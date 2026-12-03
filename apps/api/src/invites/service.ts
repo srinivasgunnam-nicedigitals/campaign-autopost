@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, type Db, eq, gt, isNull, schema, sql } from '@cap/db';
-import type { Role } from '@cap/shared';
-import type { recordAudit } from '../audit.js';
+import { and, asc, type Db, eq, gt, isNull, schema, sql } from '@cap/db';
+import type { BrandAccess, Role } from '@cap/shared';
+import type { recordAudit, Tx } from '../audit.js';
 
 export const INVITE_TTL_MS = 7 * 24 * 3600 * 1000;
 
@@ -25,22 +25,22 @@ const emailMatch = (email: string) => sql`lower(${schema.users.email}) = ${email
 export interface CreateInviteInput {
   /** null = a system action (the owner:create command). */
   actorId: string | null;
-  /** null = Owner invite. */
-  workspace: { id: string; name: string } | null;
-  role: Role | null;
+  kind: 'owner' | 'brands';
+  /** What accepting a `brands` invite grants; empty for an Owner invite. */
+  brands: BrandAccess[];
   email: string;
   now: Date;
   /** Merged into the audit detail, e.g. { via: 'cli' }. */
   auditExtra?: Record<string, unknown>;
 }
 
-/** Stores a fresh invite (replacing any pending one for the same email + brand) and returns the raw token. */
+/** Stores a fresh invite (replacing any pending one of its kind for the email) and returns the raw token. */
 export async function createInvite(
   db: Db,
   audit: Audit,
   input: CreateInviteInput,
 ): Promise<{ token: string; expiresAt: Date }> {
-  const { actorId, workspace, role, email, now, auditExtra } = input;
+  const { actorId, kind, brands, email, now, auditExtra } = input;
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(now.getTime() + INVITE_TTL_MS);
   // Two simultaneous re-invites both revoke the same old row and then race to insert; the
@@ -56,24 +56,11 @@ export async function createInvite(
   }
   function insertInvite() {
     return db.transaction(async (tx) => {
-      const [existing] = await tx.select().from(schema.users).where(emailMatch(email));
-      if (existing) {
-        if (workspace === null) {
-          if (existing.isOwner) throw new AlreadyMemberError('That person is already an Owner');
-        } else {
-          const [member] = await tx
-            .select({ id: schema.workspaceMembers.userId })
-            .from(schema.workspaceMembers)
-            .where(
-              and(
-                eq(schema.workspaceMembers.workspaceId, workspace.id),
-                eq(schema.workspaceMembers.userId, existing.id),
-              ),
-            );
-          if (member) throw new AlreadyMemberError("Already on this brand's team");
-        }
+      if (kind === 'owner') {
+        const [existing] = await tx.select().from(schema.users).where(emailMatch(email));
+        if (existing?.isOwner) throw new AlreadyMemberError('That person is already an Owner');
       }
-      // One open invite per (email, brand): the older link stops working. Revoked rows leave
+      // One open invite per (email, kind): the older link stops working. Revoked rows leave
       // the partial unique index, so the insert below cannot collide with them.
       await tx
         .update(schema.invites)
@@ -81,9 +68,7 @@ export async function createInvite(
         .where(
           and(
             eq(schema.invites.email, email),
-            workspace
-              ? eq(schema.invites.workspaceId, workspace.id)
-              : isNull(schema.invites.workspaceId),
+            eq(schema.invites.kind, kind),
             isNull(schema.invites.acceptedAt),
             isNull(schema.invites.revokedAt),
           ),
@@ -92,36 +77,53 @@ export async function createInvite(
         .insert(schema.invites)
         .values({
           email,
-          workspaceId: workspace?.id ?? null,
-          role,
+          kind,
           tokenHash: hashInviteToken(token),
           invitedBy: actorId,
           expiresAt,
         })
         .returning({ id: schema.invites.id });
       if (!row) throw new Error('invite insert returned no row');
-      await audit(tx, {
-        actorId,
-        workspaceId: workspace?.id ?? null,
-        action: 'invite.create',
-        targetType: 'invite',
-        targetId: row.id,
-        detail: { email, role, ...auditExtra },
-      });
+      if (brands.length > 0) {
+        await tx
+          .insert(schema.inviteBrands)
+          .values(brands.map((b) => ({ inviteId: row.id, ...b })));
+      }
+      // One row for each brand affected, or one for an Owner invite.
+      for (const brand of brands.length > 0 ? brands : [null]) {
+        await audit(tx, {
+          actorId,
+          workspaceId: brand?.workspaceId ?? null,
+          action: 'invite.create',
+          targetType: 'invite',
+          targetId: row.id,
+          detail: { email, kind, role: brand?.role ?? null, ...auditExtra },
+        });
+      }
     });
   }
+}
+
+/** The invite's brands that still exist, in name order. */
+function invitedBrands(db: Db | Tx, inviteId: string) {
+  return db
+    .select({
+      workspaceId: schema.inviteBrands.workspaceId,
+      role: schema.inviteBrands.role,
+      name: schema.workspaces.name,
+      slug: schema.workspaces.slug,
+    })
+    .from(schema.inviteBrands)
+    .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.inviteBrands.workspaceId))
+    .where(and(eq(schema.inviteBrands.inviteId, inviteId), isNull(schema.workspaces.archivedAt)))
+    .orderBy(asc(schema.workspaces.name));
 }
 
 /** What the invite page shows; null when the token is unknown, used or expired. */
 export async function previewInvite(db: Db, token: string, now: Date) {
   const [row] = await db
-    .select({
-      email: schema.invites.email,
-      role: schema.invites.role,
-      workspaceName: schema.workspaces.name,
-    })
+    .select({ id: schema.invites.id, email: schema.invites.email, kind: schema.invites.kind })
     .from(schema.invites)
-    .leftJoin(schema.workspaces, eq(schema.workspaces.id, schema.invites.workspaceId))
     .where(
       and(
         eq(schema.invites.tokenHash, hashInviteToken(token)),
@@ -130,7 +132,13 @@ export async function previewInvite(db: Db, token: string, now: Date) {
         gt(schema.invites.expiresAt, now),
       ),
     );
-  return row ?? null;
+  if (!row) return null;
+  const brands = await invitedBrands(db, row.id);
+  return {
+    email: row.email,
+    kind: row.kind as 'owner' | 'brands',
+    brands: brands.map((b) => ({ name: b.name, role: b.role as Role })),
+  };
 }
 
 export interface AcceptInput {
@@ -150,7 +158,7 @@ export interface AcceptResult {
   workspaceSlug: string | null;
 }
 
-const OPEN_INVITE_INDEX = 'invites_one_open_per_email_workspace';
+const OPEN_INVITE_INDEX = 'invites_one_open_per_email_kind';
 const USER_EMAIL_INDEX = 'users_email_lower_unique';
 
 /** The violated constraint's name when err is a Postgres unique violation (possibly wrapped). */
@@ -192,15 +200,9 @@ export async function acceptInvite(
         .returning();
       if (!invite) throw new InviteExpiredError();
 
-      let workspaceSlug: string | null = null;
-      if (invite.workspaceId) {
-        const [ws] = await tx
-          .select({ slug: schema.workspaces.slug })
-          .from(schema.workspaces)
-          .where(eq(schema.workspaces.id, invite.workspaceId));
-        workspaceSlug = ws?.slug ?? null;
-      }
-      const isOwnerInvite = invite.workspaceId === null;
+      // Only the kind says who becomes an Owner; brand rows can never do that.
+      const isOwnerInvite = invite.kind === 'owner';
+      const brands = isOwnerInvite ? [] : await invitedBrands(tx, invite.id);
 
       const [existing] = await tx.select().from(schema.users).where(emailMatch(invite.email));
       let userId: string;
@@ -208,19 +210,8 @@ export async function acceptInvite(
       if (existing) {
         // Never attach a membership to an account the caller has not proved they control.
         if (sessionUserId !== existing.id) throw new LoginRequiredError(invite.email);
-        if (isOwnerInvite) {
-          if (existing.isOwner) throw new AlreadyMemberError('You are already an Owner');
-        } else {
-          const [member] = await tx
-            .select({ id: schema.workspaceMembers.userId })
-            .from(schema.workspaceMembers)
-            .where(
-              and(
-                eq(schema.workspaceMembers.workspaceId, invite.workspaceId as string),
-                eq(schema.workspaceMembers.userId, existing.id),
-              ),
-            );
-          if (member) throw new AlreadyMemberError("Already on this brand's team");
+        if (isOwnerInvite && existing.isOwner) {
+          throw new AlreadyMemberError('You are already an Owner');
         }
         userId = existing.id;
         isOwner = existing.isOwner || isOwnerInvite;
@@ -237,29 +228,28 @@ export async function acceptInvite(
         userId = created.id;
         isOwner = isOwnerInvite;
       }
-      if (!isOwnerInvite) {
-        await tx.insert(schema.workspaceMembers).values({
-          workspaceId: invite.workspaceId as string,
-          userId,
-          role: invite.role as Role,
+      if (brands.length > 0) {
+        // A brand the person already has keeps the role they have now.
+        await tx
+          .insert(schema.workspaceMembers)
+          .values(brands.map((b) => ({ workspaceId: b.workspaceId, userId, role: b.role as Role })))
+          .onConflictDoNothing();
+      }
+      for (const brand of brands.length > 0 ? brands : [null]) {
+        await audit(tx, {
+          actorId: userId,
+          workspaceId: brand?.workspaceId ?? null,
+          action: 'invite.accept',
+          targetType: 'invite',
+          targetId: invite.id,
+          detail: { role: brand?.role ?? null, newUser: !existing },
         });
       }
-      await audit(tx, {
-        actorId: userId,
-        workspaceId: invite.workspaceId,
-        action: 'invite.accept',
-        targetType: 'invite',
-        targetId: invite.id,
-        detail: { role: invite.role, newUser: !existing },
-      });
+      const workspaceSlug = brands[0]?.slug ?? null;
       return { userId, email: invite.email, isNewUser: !existing, isOwner, workspaceSlug };
     });
   } catch (err) {
     const violated = constraintOf(err);
-    // A concurrent grant of the same membership (e.g. a second invite to the same brand).
-    if (violated && violated !== USER_EMAIL_INDEX) {
-      throw new AlreadyMemberError("Already on this brand's team");
-    }
     // An account appeared under this email after our lookup: same rule as any existing account.
     if (violated === USER_EMAIL_INDEX) {
       const [invite] = await db

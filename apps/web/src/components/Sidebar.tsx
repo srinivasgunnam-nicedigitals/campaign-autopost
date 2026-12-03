@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BrandSwitcher } from '@/components/BrandSwitcher';
 import { LogoutButton } from '@/components/LogoutButton';
-import { isActivePath, OWNER_PATH, SECTIONS, workspacePath } from '@/lib/nav';
+import { isActivePath, OWNER_PATH, PEOPLE_PATH, SECTIONS, workspacePath } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 
 type Brand = Pick<WorkspaceSummary, 'name' | 'slug'>;
@@ -63,8 +63,13 @@ export function Sidebar({
             />
           ))
         : null}
-      {/* Shown to Owners only; the page itself 404s for anyone else. */}
-      {isOwner ? <NavLink href={OWNER_PATH} label="Owner tools" pathname={pathname} /> : null}
+      {/* Shown to Owners only; the pages themselves 404 for anyone else. */}
+      {isOwner ? (
+        <>
+          <NavLink href={PEOPLE_PATH} label="People" pathname={pathname} />
+          <NavLink href={OWNER_PATH} label="Owner tools" pathname={pathname} />
+        </>
+      ) : null}
       <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 min-[820px]:mt-auto">
         <p className="truncate px-1 text-xs text-muted-foreground" title={email}>
           Signed in as {email}

@@ -30,11 +30,11 @@ storage, queue and logins. It shares no code, data, accounts or infrastructure w
 | Area | Decision |
 |---|---|
 | Tenancy | One **workspace per brand**. A person can belong to several and switches with a brand switcher on every screen. Every query is scoped to the current workspace. Outside companies signing up is out of scope, but don't design it out. |
-| Roles | Per workspace: Creator (upload, edit), Approver (approve, schedule), Admin (accounts, brand settings, users). Above all brands: Owner (creates workspaces, connects Meta accounts, invites people by email). |
+| Roles | Per workspace: Creator (upload, edit), Approver (approve, schedule), Admin (brand settings; can also create, approve and schedule). Above all brands: Owner, the one super admin (creates workspaces, connects Meta accounts, and alone invites people and decides which brands each gets and with what role). Decided 2026-12-03 (`docs/superpowers/specs/2026-12-03-people-access-design.md`); the brief still says brand Admins manage users. |
 | Approval | A creator cannot approve their own post unless the Owner allows it for that workspace. One approval covers every platform in the post. Editing after approval sends it back for approval. WhatsApp sends show an estimated cost before approval. Audit trail of who approved what. |
 | Stack | All TypeScript. Next.js + shadcn/ui dashboard, Fastify API, BullMQ on Redis worker, Postgres 16, MinIO (S3-compatible, must give temporary public links Instagram can fetch). |
 | Hosting | One VPS of its own, Docker Compose, Caddy for HTTPS on its own subdomain, India data centre. Nightly backups copied off the VPS. |
-| Logins | Email + password built into our backend. People join by email invite. |
+| Logins | Email + password built into our backend. People join by email invite, sent by the Owner only. |
 | AI | Built from scratch in TypeScript (Phase 2); no prior module exists (an "existing Python AI module" in early drafts never existed). Claude, Gemini or OpenAI behind one setting. English only. Never publishes on its own. Returns: summary of what it sees, per-platform copy, two alternative captions for the approver to pick, list of issues. |
 | Guardrails | Hashtags trimmed to Instagram's limit (5) keeping brand + campaign tags; caption/hook length limits; banned words and risky claims flagged; creative-vs-brief mismatch flagged; one automatic AI retry, the rest to the human. |
 | A/B | No split testing (organic posts can't be split through the API). Alternatives are a choice for the approver. |
@@ -46,7 +46,7 @@ storage, queue and logins. It shares no code, data, accounts or infrastructure w
 
 ## Screens (Phase 0 mockups are the target)
 
-Home, New post, Review, Calendar, Inbox, Settings (+ Owner tools, Owner only). Plain words on
+Home, New post, Review, Calendar, Inbox, Settings (+ People and Owner tools, Owner only). Plain words on
 screen ("Post time", not "cron"); one main button per screen; AI warnings as plain sentences;
 cancel or undo until a post goes live; works on laptop and phone (sidebar stacks above content
 below 820px); touch targets ≥ 44px. Colours: accent `#2563EB`, ink `#18181B`, muted `#52525B`,
@@ -61,7 +61,7 @@ font Inter (self-hosted via `next/font`). Never a raw `<select>` — use shadcn 
 |---|---|---|
 | 0 | Mockups of the six screens | Done 2026-12-01 (`docs/mockups/`) |
 | 1 | Foundations: logins, invites, workspaces and roles, audit log, Meta connection + per-brand account assignment + "Check connection", dashboard shell, Settings, Owner tools, production deploy | **Code merged to `main` 2026-12-01** (`a987bd8`). **Gate still open** — see Pending |
-| 2 | AI drafts (captions, hashtags, alternatives, issues, guardrails) | **Code complete 2026-12-03** , merged to `main`. Never run against a live AI provider |
+| 2 | AI drafts (captions, hashtags, alternatives, issues, guardrails) | **Code complete 2026-12-03**, merged to `main`. Never run against a live AI provider |
 | 3 | Publishing FB + IG, calendar, retries + alerts | **Code complete 2026-12-03** and merged to `main`. Never published to real Meta accounts: gate is `docs/deploy.md` section 10 |
 | 4 | WhatsApp campaigns, CSV contacts, cost estimate, analytics | Not started |
 | 5 | WhatsApp inbox | Not started |
@@ -98,14 +98,18 @@ Phases 2 and 3 plan: `docs/superpowers/plans/2026-12-03-phase-2-3-posts-ai-publi
   fetch media from the public `media.` host, so this needs the VPS.
 - Not built: daily token health check; reading Meta's live publishing limit; audio transcripts;
   UI for archiving a brand.
+- People access (Owner-only People screen): built 2026-12-03 on branch `people-access`. There is
+  no way to delete or disable an account (taking every brand away is the closest), no way to turn
+  Owner access on or off from the screen (a new Owner comes from `owner:create`), and no
+  password reset.
 - Known limits: two people editing one post at once is last-save-wins; a draft stays "pending" if
   the worker dies while writing it (editing the post clears it); once one platform has a post, it
   can no longer be edited or unscheduled, even if the other is still waiting; videos could not be
   tried end to end locally (no ffmpeg on the dev machine).
 
 ### C. Deferred backlog from Phase 1 reviews (fix when touching the area; none block)
-- **API/db:** `connectedAt` is read from the newest `meta.connect` audit row — prefer a `connected_at` column; no FK on `audit_log.workspace_id` (deliberate: audit outlives brands — comment it); `invites.role` has no CHECK; no indexes on FK columns (`members.user_id`, `workspace_accounts.workspace_id`, `audit_log.workspace_id`); no-op workspace/role updates still write audit rows; `createWorkspace` loads all slugs; `/api/me` filters non-owner workspaces in JS not SQL; zod issue text and some framework 4xx (404/413/415) messages aren't fully plain English; account check isn't audited; owner page runs live Meta discovery on every load; archived brands are inconsistent (hidden in `/api/me`, reachable by guard, still shown as holders in `/meta/assets`); `PUT /workspaces/:slug/accounts` refuses the whole set if any chosen Page lost access; same-brand concurrent assign says "another brand"; `serverApi` `res.text()` outside try; API binds 0.0.0.0 in dev (add a `HOST` env).
-- **Web:** stale-cookie redirect to `/login` drops the `next` path; existing-but-logged-out invitee fills the form before getting the "log in first" 409; self-demotion doesn't refresh the UI; Assign accounts Save silently drops accounts discovery no longer lists; settings page fetches `GET /workspaces/:slug` twice; a few hard-coded hex colours/inline styles (`LoadError`, `global-error`, link colours); `autocomplete="new-password"` would better stop Chrome offering to save the Meta key; two TypeScript versions in `apps/web` (5.9 for `next build`, 7 for typecheck).
+- **API/db:** `connectedAt` is read from the newest `meta.connect` audit row — prefer a `connected_at` column; no FK on `audit_log.workspace_id` (deliberate: audit outlives brands — comment it); `invites.workspace_id` and `invites.role` are unused since migration 0005 (drop them in a later one); no indexes on FK columns (`members.user_id`, `workspace_accounts.workspace_id`, `audit_log.workspace_id`); no-op workspace/role updates still write audit rows; `createWorkspace` loads all slugs; `/api/me` filters non-owner workspaces in JS not SQL; zod issue text and some framework 4xx (404/413/415) messages aren't fully plain English; account check isn't audited; owner page runs live Meta discovery on every load; archived brands are inconsistent (hidden in `/api/me`, reachable by guard, still shown as holders in `/meta/assets`); `PUT /workspaces/:slug/accounts` refuses the whole set if any chosen Page lost access; same-brand concurrent assign says "another brand"; `serverApi` `res.text()` outside try; API binds 0.0.0.0 in dev (add a `HOST` env).
+- **Web:** stale-cookie redirect to `/login` drops the `next` path; existing-but-logged-out invitee fills the form before getting the "log in first" 409; Assign accounts Save silently drops accounts discovery no longer lists; settings page fetches `GET /workspaces/:slug` twice; a few hard-coded hex colours/inline styles (`LoadError`, `global-error`, link colours); `autocomplete="new-password"` would better stop Chrome offering to save the Meta key; two TypeScript versions in `apps/web` (5.9 for `next build`, 7 for typecheck).
 - **Tests:** several API/meta integration tests are order-dependent; Owner "Create your first brand" empty state has no browser test; API-down boundary UI covered only by the opt-in e2e; e2e reruns pressure the login/invite rate limits; e2e overwrites the dev DB's Meta connection permanently; `owner:create` test users never retired.
 - **Infra:** apk packages (rclone, supercronic) in the backup image unversioned; Chainguard digest pins may stop being pullable (re-pin steps in `docs/deploy.md`); runtime images carry dev deps (tsx runs TS source) and web uses `next start` not standalone; full restore leaves objects newer than the backup; `SMTP_URL` password must be URL-encoded.
 
@@ -131,8 +135,10 @@ All packages are scoped `@cap/*`. Node ≥ 22, ESM only, TypeScript strict (root
 
 **Key behaviours and invariants (do not break):**
 - **Workspace isolation:** `requireWorkspace(action?)` resolves membership fresh on every request (no cache). A missing brand and a brand you're not in both return the same **404** — never 403. Every workspace-scoped query filters by `workspaceId`. The web resolves membership from `/api/me` and calls `notFound()`.
-- **Roles:** `can({isOwner, role}, action)` in `packages/shared/src/roles.ts`. Actions: `post.create`, `post.approve`, `post.schedule`, `brand.settings`, `team.manage`, `accounts.connect`, `workspace.create`, `workspace.selfApproval`. creator → post.create; approver → + approve, schedule; admin → + brand.settings, team.manage; Owner → everything. The web mirrors `can()` to hide controls; the API is the authority.
-- **Last admin:** removing or demoting the last admin → 409 "A brand needs at least one admin". Member mutations take a `FOR UPDATE` lock on the workspace row first (prevents deadlock/races).
+- **Roles:** `can({isOwner, role}, action)` in `packages/shared/src/roles.ts`. Actions: `post.create`, `post.approve`, `post.schedule`, `brand.settings`, `team.manage`, `accounts.connect`, `workspace.create`, `workspace.selfApproval`. creator → post.create; approver → + approve, schedule; admin → + brand.settings; Owner → everything (`team.manage` belongs to no role). The web mirrors `can()` to hide controls; the API is the authority.
+- **People:** every `/api/people*` route is Owner only. Access changes lock the user row, write one
+  audit row per brand affected, and apply on the person's next request. Archived brands are never
+  offered, granted or removed.
 - **Publishing never double-posts:** only `approved` posts of live brands are claimed, under a row
   lock. If the outcome of a send is unknown it is marked failed and never resent automatically. A
   platform that has the post is never sent to again. Retries: 1, 5 and 15 minutes.
@@ -142,13 +148,13 @@ All packages are scoped `@cap/*`. Node ≥ 22, ESM only, TypeScript strict (root
 - **Audit:** every Admin/Owner mutation calls `recordAudit(tx, …)` inside the same transaction; if the audit insert fails the mutation rolls back. `audit_log` is append-only via a trigger.
 - **Sessions:** random token in an HttpOnly, SameSite=Lax (Secure in production) `sid` cookie that lives 400 days; the DB stores only its sha256 hash. The server-side `expires_at` (30 days, slid at most hourly on use) is the **only** authority. Logout deletes the row and clears the cookie.
 - **Login limits:** 10 per 15 min per IP+email and 50 per 15 min per IP. Invite routes 20 per 15 min per IP. Account check 10 per hour per workspace. `TRUST_PROXY_HOPS` = 0 in dev, **1** in prod (Caddy is the one hop).
-- **Invites:** single-use, 7-day expiry, one open invite per email per brand (partial unique index). Reuse/expiry → "This invite link has expired or was already used". An existing account must be logged in as the invited email to accept (409 `login_required`) — membership is never attached silently. Owners are bootstrapped with the CLI (`owner:create`, prints only the link) and can invite other Owners from Owner tools.
+- **Invites:** sent only by the Owner (People screen); one invite can carry several brands, each with a role (`invite_brands`). `invites.kind` is `owner` or `brands`, and only `owner` can make an Owner. Single-use, 7-day expiry, one open invite per (email, kind) (partial unique index). Inviting an address that has an account adds the brands at once, with no email. Reuse/expiry → "This invite link has expired or was already used". An existing account must be logged in as the invited email to accept (409 `login_required`). Owner invites come only from the CLI (`owner:create`, prints only the link).
 - **Secrets never in logs:** pino redacts password/token/accessToken/authorization/cookie/*.secret (nested too); a request serializer redacts `/invites/<token>`; 500 logs go through `safeError()` (SQL text + PG code/constraint/table, never bound params); the worker logs only the recipient's domain; Next dev request logging is off; Caddy has no access log and strips URI/headers from its error log; `/invite/*` and `/login` send `Referrer-Policy: no-referrer`. Never print a credential value — report name, set/unset, length.
 - **Meta:** one global `meta_connections` row holds the system-user token, AES-256-GCM encrypted (`iv:tag:ct` base64, key `TOKEN_ENC_KEY`, 32 bytes base64). Never returned by any API. `GET /meta/connection` returns only `{connected, label, connectedAt}`. Assigned accounts live in `workspace_accounts` (an account belongs to at most one brand); Instagram rows keep the non-secret `linked_page_id`. **Page tokens are fetched live** (`GET {page-id}?fields=access_token` with the system token) at check time — a Page without one gets the "permission" message and can't be assigned. Reconnecting (one new system-user token) fixes every brand at once. Graph version from `META_GRAPH_VERSION`; base URL from `META_GRAPH_BASE_URL` (tests point it at a stub). Graph errors map to kinds auth / permission / rate_limit / other → plain sentences; Meta's own text is never forwarded.
 - **Check connection never publishes:** Facebook posts `published=false` and deletes it (a failed delete still counts as ok); Instagram creates a media container from a presigned MinIO image and never publishes; WhatsApp reads the number. Result is HTTP 200 `[{platform, ok, message}]` even for a dead token; ok message is "Ready to post".
 - **Storage:** MinIO, path-style. Presigned GETs are signed against `S3_PUBLIC_ENDPOINT`, which in prod is the dedicated host `https://media.<APP_DOMAIN>` (a `/media/` path prefix broke SigV4 signing — don't go back to it). The media host forwards only GET/HEAD; the MinIO console and admin API are not exposed.
 - **Web specifics:** `API_INTERNAL_URL` is baked in at `next build` (rewrites go into routes-manifest) — pass it as a build arg. Middleware only checks that the `sid` cookie exists; `/login`, `/invite/*`, `/_next`, `/api` and static files are public. The `next` param goes through the `safeNext` open-redirect guard (server and client). Server components call the API through `src/lib/server-api.ts` (server-only, forwards only `sid`, `cache: 'no-store'`, 401 → `/login`, network errors → plain `ApiError`). Error boundaries (`app/error.tsx`, `(app)/error.tsx`, `global-error.tsx`) show "We couldn't load this page" with Try again. Interactive controls stay disabled until hydration (`useHydrated`), and forms POST, so secrets never land in a URL.
-- **Migrations are append-only.** Never edit or renumber an existing migration (0000–0004 exist); add a new one with `pnpm db:generate` and check the snapshot `prevId` chain. Prod runs them with the one-shot `migrate` service; the API never migrates on boot.
+- **Migrations are append-only.** Never edit or renumber an existing migration (0000–0005 exist); add a new one with `pnpm db:generate` and check the snapshot `prevId` chain. Prod runs them with the one-shot `migrate` service; the API never migrates on boot.
 
 ## Commands
 
