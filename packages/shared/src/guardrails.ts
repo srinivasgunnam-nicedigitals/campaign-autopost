@@ -29,6 +29,7 @@ export interface CaptionDraft {
   instagramCaption: string;
   facebookCaption: string;
   hashtags: string[];
+  alternatives?: string[];
 }
 export interface GuardrailRules {
   brandHashtags: string[];
@@ -71,6 +72,13 @@ export function applyGuardrails(draft: CaptionDraft, rules: GuardrailRules) {
     rules.recentHooks?.some((recent) => normalizeHook(recent) === normalizedHook)
   ) {
     retry('The first line is the same as a recent post. Try a new opening.');
+  }
+  const versionHooks = [
+    normalizedHook,
+    ...(draft.alternatives ?? []).map((caption) => normalizeHook(caption.split('\n')[0] ?? '')),
+  ].filter(Boolean);
+  if (new Set(versionHooks).size < versionHooks.length) {
+    retry('Two of the caption versions start the same way. Each version should open differently.');
   }
   const withTags = draft.instagramCaption.length + hashtags.join(' ').length + 2;
   if (withTags > LIMITS.instagramCaption) {

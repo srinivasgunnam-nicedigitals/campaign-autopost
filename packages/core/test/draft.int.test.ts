@@ -238,3 +238,28 @@ it('keeps the warning when the retry still repeats the opening', async () => {
     'The first line is the same as a recent post. Try a new opening.',
   );
 });
+
+it('retries once when the alternatives open like the main caption', async () => {
+  const { postId } = await pending();
+  const alike = JSON.parse(reply());
+  alike.alternatives = ['Light up your home\nagain', 'Why brass?\nBecause'];
+  const { provider, requests } = fake(JSON.stringify(alike), reply());
+  await run(provider, postId);
+  expect(requests).toHaveLength(2);
+  expect(requests[1]?.text).toContain('start the same way');
+});
+
+it('keeps the warning when the retry still has matching alternative openings', async () => {
+  const { postId } = await pending();
+  const alike = JSON.parse(reply());
+  alike.alternatives = ['Light up your home\nagain', 'Why brass?\nBecause'];
+  const { provider, requests } = fake(JSON.stringify(alike));
+  await run(provider, postId);
+  expect(requests).toHaveLength(2);
+  const p = await load(postId);
+  expect(p.aiStatus).toBe('done');
+  expect((p.ai as AiNotes).alternatives).toEqual(alike.alternatives);
+  expect((p.ai as AiNotes).issues).toContain(
+    'Two of the caption versions start the same way. Each version should open differently.',
+  );
+});

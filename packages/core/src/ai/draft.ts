@@ -136,6 +136,7 @@ async function write(deps: DraftDeps, brief: Brief, media: AiMedia[]) {
       instagramCaption: join(reply.instagram.hook, reply.instagram.caption),
       facebookCaption: join(reply.facebook.caption, reply.facebook.callToAction),
       hashtags: reply.instagram.hashtags,
+      alternatives: reply.alternatives.slice(0, 2),
     };
     return { reply, captions, checks: applyGuardrails(captions, rules) };
   };

@@ -19,13 +19,21 @@ describe('prompt', () => {
       'words people would search for',
       'No generic tags',
       'engagement bait',
-      'different angle',
+      'do not put a call to action in instagram.hook',
+      'leads with the benefit to the reader',
+      'opens with a question',
+      'said once',
       'do not repeat the openings',
       'keep the brand and campaign hashtags',
     ]) {
       expect(SYSTEM).toContain(phrase);
     }
   });
+
+  it('no longer asks for a call to action in the Facebook caption itself', () => {
+    expect(SYSTEM).toContain('facebook.caption: without hashtags and without a call to action');
+  });
+
   it('lists recent posts with their hashtags', () => {
     const text = briefText({
       ...brief,

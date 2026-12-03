@@ -122,6 +122,42 @@ describe('applyGuardrails reach checks', () => {
     );
     expect(out.fixable).toHaveLength(1);
   });
+
+  const same =
+    'Two of the caption versions start the same way. Each version should open differently.';
+  it('flags an alternative that opens like the main caption, for a retry', () => {
+    const out = applyGuardrails(
+      {
+        ...draft,
+        instagramCaption: 'Brass lamps are back\nMore',
+        alternatives: ['Brass lamps are BACK!\nX', 'Why a lamp?\nY'],
+      },
+      rules,
+    );
+    expect(out.fixable).toEqual([same]);
+  });
+  it('flags two alternatives that open alike', () => {
+    const out = applyGuardrails(
+      { ...draft, alternatives: ['Same start\nA', 'same start.\nB'] },
+      rules,
+    );
+    expect(out.issues).toEqual([same]);
+  });
+  // guard: passes before and after the change
+  it('is quiet when two versions have empty first lines', () => {
+    const out = applyGuardrails({ ...draft, alternatives: ['\nA', '\nB'] }, rules);
+    expect(out.issues).toEqual([]);
+  });
+
+  it('flags the overlap only once when all three openings match', () => {
+    const out = applyGuardrails(
+      { ...draft, alternatives: ['A short hook', 'A short hook!'] },
+      rules,
+    );
+    expect(out.issues).toEqual([same]);
+    expect(out.fixable).toEqual([same]);
+  });
+
   // guard: passes before and after the change
   it('stays quiet without recent hooks', () => {
     expect(applyGuardrails(draft, rules).issues).toEqual([]);
