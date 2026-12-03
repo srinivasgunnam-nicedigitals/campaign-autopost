@@ -39,13 +39,13 @@ async function healthy(url: string): Promise<boolean> {
 /**
  * Starts the Meta Graph stub and an API wired to it, for the whole run; the returned function
  * stops both. The web app is still started by hand (`pnpm --filter @cap/web dev`), pointed at
- * this API: on the default port 4000 that needs nothing, and with E2E_API_PORT set, start the web
+ * this API: on the default port 4400 that needs nothing, and with E2E_API_PORT set, start the web
  * app with API_INTERNAL_URL=http://127.0.0.1:<port>. Skipped for the API-down spec.
  */
 export default async function globalSetup(): Promise<() => Promise<void>> {
   if (process.env.E2E_API_DOWN) return async () => {};
 
-  const port = Number(process.env.E2E_API_PORT ?? 4000);
+  const port = Number(process.env.E2E_API_PORT ?? 4400);
   const apiUrl = `http://127.0.0.1:${port}`;
   if (await healthy(apiUrl)) {
     throw new Error(

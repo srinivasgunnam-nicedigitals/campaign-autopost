@@ -146,7 +146,7 @@ test('the Owner creates a brand, connects Meta, assigns accounts and checks them
   await expect(results.getByText('Instagram: Ready to post')).toBeVisible();
   await expect(results.getByText('Facebook Page: Ready to post')).toHaveCSS(
     'color',
-    'rgb(22, 101, 52)',
+    'rgb(134, 239, 172)',
   );
 
   // The self-approval switch is the Owner's, and it saves.

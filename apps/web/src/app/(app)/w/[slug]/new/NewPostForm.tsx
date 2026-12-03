@@ -3,7 +3,7 @@
 import { type Campaign, POST_PLATFORMS, type PostDetail, type PostPlatform } from '@cap/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { FormError } from '@/components/auth/FormError';
 import { Field } from '@/components/posts/Field';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,7 @@ import { ApiError, api } from '@/lib/api';
 import { postPath, workspacePath } from '@/lib/nav';
 import { PLATFORM_LABEL } from '@/lib/posts';
 import { useHydrated } from '@/lib/use-hydrated';
+import { cn } from '@/lib/utils';
 
 const NONE = 'none';
 
@@ -78,19 +79,56 @@ export function NewPostForm({
     }
   }
 
+  // Local previews of what was chosen, freed when the choice changes.
+  const [thumbs, setThumbs] = useState<(string | null)[]>([]);
+  useEffect(() => {
+    const urls = files.map((f) => (f.type.startsWith('image/') ? URL.createObjectURL(f) : null));
+    setThumbs(urls);
+    return () => {
+      for (const url of urls) if (url) URL.revokeObjectURL(url);
+    };
+  }, [files]);
+
+  const choose = (chosen: File[]) => {
+    created.current = null;
+    setFiles(chosen);
+  };
+
   const toggle = (p: PostPlatform) =>
     setPlatforms((now) => (now.includes(p) ? now.filter((x) => x !== p) : [...now, p]));
 
   return (
     <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       {error ? <FormError>{error}</FormError> : null}
+      <ol aria-label="Steps" className="flex flex-wrap gap-2 text-sm">
+        {['Add media', 'Check the drafts', 'Pick a time and send for approval'].map((step, i) => (
+          <li
+            key={step}
+            aria-current={i === 0 ? 'step' : undefined}
+            className={cn(
+              'flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-muted-foreground',
+              i === 0 && 'bg-info font-semibold text-info-foreground',
+            )}
+          >
+            <span>{i + 1}</span>
+            {step}
+          </li>
+        ))}
+      </ol>
       <Card className="gap-3">
-        <h2 className="text-base font-semibold">Photos or video</h2>
-        <label className="flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-input border-dashed bg-muted p-4 text-center text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+        <h2 className="font-display text-lg font-semibold">Photos or video</h2>
+        <label
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            if (hydrated && busy === null) choose([...e.dataTransfer.files]);
+          }}
+          className="flex min-h-52 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-input border-dashed bg-field p-4 text-center text-sm text-muted-foreground focus-within:ring-2 focus-within:ring-ring hover:border-primary"
+        >
           <span className="font-semibold text-foreground">
             {files.length > 0
               ? files.map((f) => f.name).join(', ')
-              : 'Choose files from your computer'}
+              : 'Drop files here, or choose them from your computer'}
           </span>
           <span>One image, up to 10 for a carousel, or one video for a Reel</span>
           <input
@@ -99,15 +137,28 @@ export function NewPostForm({
             accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"
             className="sr-only"
             disabled={!hydrated || busy !== null}
-            onChange={(e) => {
-              created.current = null;
-              setFiles([...(e.target.files ?? [])]);
-            }}
+            onChange={(e) => choose([...(e.target.files ?? [])])}
           />
         </label>
+        {thumbs.some(Boolean) ? (
+          <ul aria-label="Chosen photos" className="flex flex-wrap gap-2">
+            {thumbs.map((url, i) =>
+              url ? (
+                <li key={url}>
+                  {/* biome-ignore lint/performance/noImgElement: a local preview, not a site asset */}
+                  <img
+                    src={url}
+                    alt={files[i]?.name ?? ''}
+                    className="h-24 w-20 rounded-[10px] object-cover"
+                  />
+                </li>
+              ) : null,
+            )}
+          </ul>
+        ) : null}
       </Card>
       <Card className="gap-4">
-        <h2 className="text-base font-semibold">What is this post about?</h2>
+        <h2 className="font-display text-lg font-semibold">What is this post about?</h2>
         <Field
           label="Campaign"
           hint="The campaign holds the offer, audience, link and hashtags the AI uses. Add campaigns in Settings."
@@ -147,7 +198,7 @@ export function NewPostForm({
             {POST_PLATFORMS.map((p) => (
               <label
                 key={p}
-                className="flex min-h-11 items-center gap-2 rounded-md border border-border px-3.5 text-sm"
+                className="flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-4 text-sm font-semibold has-checked:border-primary has-checked:bg-info has-checked:text-info-foreground"
               >
                 <input
                   type="checkbox"

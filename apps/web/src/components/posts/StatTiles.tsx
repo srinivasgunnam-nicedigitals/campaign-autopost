@@ -16,7 +16,7 @@ export function StatTiles({ stats, label }: { stats: Stat[]; label: string }) {
         const body = (
           <>
             <span className="text-[13px] text-muted-foreground">{s.label}</span>
-            <span className="text-2xl font-bold leading-tight">{s.value}</span>
+            <span className="font-display text-2xl font-semibold leading-tight">{s.value}</span>
           </>
         );
         return (

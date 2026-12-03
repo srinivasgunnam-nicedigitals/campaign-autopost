@@ -10,9 +10,9 @@ export const STATUS_LABEL: Record<PostStatus, string> = {
 
 export const STATUS_CLASS: Record<PostStatus, string> = {
   draft: 'bg-muted text-muted-foreground',
-  in_review: 'bg-[#FEF3C7] text-[#92400E]',
-  approved: 'bg-[#DBEAFE] text-[#1D4ED8]',
-  published: 'bg-[#DCFCE7] text-[#166534]',
+  in_review: 'bg-warn text-warn-foreground',
+  approved: 'bg-info text-info-foreground',
+  published: 'bg-ok text-ok-foreground',
   failed: 'bg-destructive-soft text-destructive',
 };
 
@@ -86,3 +86,22 @@ export function metricsLine(m: PostMetrics): string {
   add(m.clicks, 'click', 'clicks');
   return parts.join(' · ');
 }
+
+export const SHORT_STATUS: Record<PostStatus, string> = {
+  draft: 'Draft',
+  in_review: 'Needs approval',
+  approved: 'Scheduled',
+  published: 'Posted',
+  failed: "Didn't go out",
+};
+
+// Waiting posts are outlined, not filled: they are not going anywhere yet. The states also differ
+// in their words, so colour is never the only signal.
+export const CHIP_CLASS: Record<PostStatus, string> = {
+  draft: 'bg-muted',
+  in_review:
+    'border border-dashed border-warn-foreground/50 [&>span:first-child]:text-warn-foreground',
+  approved: 'bg-info [&>span:first-child]:text-link',
+  published: 'bg-ok [&>span:first-child]:text-ok-foreground',
+  failed: 'bg-destructive-soft [&>span:first-child]:text-destructive',
+};

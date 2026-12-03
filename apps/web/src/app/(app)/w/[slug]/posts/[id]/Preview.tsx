@@ -39,7 +39,7 @@ export function Preview({
   return (
     <section aria-label="How it will look" className="flex flex-[0_1_340px] flex-col gap-3">
       <h2 className="text-base font-semibold">How it will look</h2>
-      <div className="flex gap-1 rounded-md bg-muted p-1">
+      <div className="flex gap-1 rounded-md bg-card p-1">
         {platforms.map((p) => (
           <button
             key={p}
@@ -48,14 +48,14 @@ export function Preview({
             onClick={() => setTab(p)}
             className={cn(
               'min-h-11 flex-1 cursor-pointer rounded-[8px] text-sm',
-              p === platform ? 'bg-card font-semibold shadow-sm' : 'text-muted-foreground',
+              p === platform ? 'bg-muted font-semibold' : 'text-muted-foreground',
             )}
           >
             {PLATFORM_LABEL[p]}
           </button>
         ))}
       </div>
-      <div className="w-full max-w-80 overflow-hidden rounded-[36px] border-8 border-foreground bg-card">
+      <div className="w-full max-w-80 overflow-hidden rounded-[36px] border-8 border-border bg-black">
         <p className="px-3 py-2.5 text-[13px] font-semibold">{brandName}</p>
         {item?.kind === 'video' ? (
           // biome-ignore lint/a11y/useMediaCaption: the team's own upload, previewed before posting

@@ -18,7 +18,7 @@ function BrandMark({ name }: { name: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-[#DBEAFE] text-[13px] font-semibold text-[#1D4ED8]"
+      className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-primary text-[13px] font-semibold text-primary-foreground"
     >
       {name.trim().charAt(0).toUpperCase() || '?'}
     </span>
@@ -26,7 +26,7 @@ function BrandMark({ name }: { name: string }) {
 }
 
 const BOX =
-  'mb-4 flex min-h-12 w-full items-center justify-between gap-2 rounded-md border border-border bg-[#FAFAFA] px-3 py-2 text-left text-sm font-semibold text-foreground';
+  'flex min-h-12 w-full items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-left text-sm font-semibold text-foreground';
 
 /**
  * The current brand, and (with more than one) a menu to move to the same screen in another.
@@ -66,7 +66,7 @@ export function BrandSwitcher({ current, brands }: { current: Brand | null; bran
           height="16"
           viewBox="0 0 24 24"
           fill="none"
-          stroke="#52525B"
+          stroke="var(--muted-foreground)"
           strokeWidth="2"
           className="shrink-0"
         >

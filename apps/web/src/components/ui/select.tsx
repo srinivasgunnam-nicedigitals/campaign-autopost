@@ -24,7 +24,7 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-input bg-card px-3.5 text-left text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-default disabled:opacity-60 data-[placeholder]:text-muted-foreground [&>span]:truncate',
+        'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-input bg-field px-3.5 text-left text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-default disabled:opacity-60 data-[placeholder]:text-muted-foreground [&>span]:truncate',
         className,
       )}
       {...props}
@@ -37,7 +37,7 @@ function SelectTrigger({
           height="16"
           viewBox="0 0 24 24"
           fill="none"
-          stroke="#52525B"
+          stroke="currentColor"
           strokeWidth="2"
           className="shrink-0"
         >
@@ -94,7 +94,7 @@ function SelectItem({
             height="14"
             viewBox="0 0 24 24"
             fill="none"
-            stroke="#2563EB"
+            stroke="var(--link)"
             strokeWidth="3"
           >
             <path d="M5 12l5 5L20 7" />

@@ -34,6 +34,42 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
     access.brandSettings ? serverApi<BrandAccount[]>(`${base}/accounts`) : null,
   ]);
 
+  // Only what this person may see, in the order they are listed.
+  const sections = [
+    accounts && {
+      id: 'accounts',
+      label: 'Connected accounts',
+      node: <AccountsSection slug={workspace.slug} accounts={accounts} />,
+    },
+    access.brandSettings && {
+      id: 'brand',
+      label: 'Brand',
+      node: <BrandSection slug={workspace.slug} name={workspace.name} />,
+    },
+    profile && {
+      id: 'voice',
+      label: 'Brand voice',
+      node: <BrandVoiceSection slug={workspace.slug} profile={profile} />,
+    },
+    campaigns && {
+      id: 'campaigns',
+      label: 'Campaigns',
+      node: <CampaignsSection slug={workspace.slug} campaigns={campaigns} />,
+    },
+    {
+      id: 'team',
+      label: 'Team',
+      node: (
+        <TeamSection
+          slug={workspace.slug}
+          members={members}
+          canManage={access.manageTeam}
+          selfApproval={access.selfApproval ? { allowed: workspace.allowSelfApproval } : null}
+        />
+      ),
+    },
+  ].filter((s) => !!s);
+
   return (
     <>
       <PageHeader
@@ -45,17 +81,25 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
           Only admins can change brand settings.
         </p>
       ) : null}
-      {accounts ? <AccountsSection slug={workspace.slug} accounts={accounts} /> : null}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] items-start gap-5">
-        {access.brandSettings ? <BrandSection slug={workspace.slug} name={workspace.name} /> : null}
-        {profile ? <BrandVoiceSection slug={workspace.slug} profile={profile} /> : null}
-        {campaigns ? <CampaignsSection slug={workspace.slug} campaigns={campaigns} /> : null}
-        <TeamSection
-          slug={workspace.slug}
-          members={members}
-          canManage={access.manageTeam}
-          selfApproval={access.selfApproval ? { allowed: workspace.allowSelfApproval } : null}
-        />
+      {sections.length > 1 ? (
+        <nav aria-label="Settings sections" className="flex flex-wrap gap-1.5">
+          {sections.map((s) => (
+            <a
+              key={s.id}
+              href={`#${s.id}`}
+              className="flex min-h-11 items-center rounded-full border border-input px-4 text-sm text-foreground no-underline hover:bg-muted hover:text-foreground"
+            >
+              {s.label}
+            </a>
+          ))}
+        </nav>
+      ) : null}
+      <div className="grid max-w-3xl grid-cols-1 items-start gap-5">
+        {sections.map((s) => (
+          <div key={s.id} id={s.id} className="min-w-0 scroll-mt-4">
+            {s.node}
+          </div>
+        ))}
       </div>
     </>
   );

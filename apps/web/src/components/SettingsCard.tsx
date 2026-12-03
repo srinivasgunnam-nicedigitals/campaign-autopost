@@ -21,7 +21,7 @@ export function SettingsCard({
   return (
     <Card aria-labelledby={id} className={cn('gap-3 px-6 py-5', className)}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={id} className="text-base font-semibold">
+        <h2 id={id} className="font-display text-lg font-semibold">
           {title}
         </h2>
         {action}
@@ -34,7 +34,7 @@ export function SettingsCard({
 /** A completed action, in a plain sentence, announced politely. Renders nothing when empty. */
 export function StatusLine({ children }: { children: ReactNode }) {
   return (
-    <p role="status" className="text-sm text-[#166534] empty:hidden">
+    <p role="status" className="text-sm text-ok-foreground empty:hidden">
       {children}
     </p>
   );

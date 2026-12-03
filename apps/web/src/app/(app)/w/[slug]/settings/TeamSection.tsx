@@ -97,7 +97,10 @@ export function TeamSection({
             onCheckedChange={(v) => void changeSelfApproval(v)}
             disabled={busy || !hydrated}
           />
-          <Label htmlFor={switchId} className="text-[13px] font-normal leading-snug text-[#3F3F46]">
+          <Label
+            htmlFor={switchId}
+            className="text-[13px] font-normal leading-snug text-muted-foreground"
+          >
             Let creators approve their own posts
           </Label>
         </div>

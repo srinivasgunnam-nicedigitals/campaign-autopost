@@ -18,7 +18,7 @@ function Switch({ className, ...props }: ComponentProps<typeof SwitchPrimitive.R
     >
       <span
         aria-hidden="true"
-        className="flex h-6 w-11 items-center rounded-full bg-[#D4D4D8] p-0.5 transition-colors group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-data-[state=checked]:bg-primary"
+        className="flex h-6 w-11 items-center rounded-full bg-input p-0.5 transition-colors group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2 group-data-[state=checked]:bg-primary"
       >
         <SwitchPrimitive.Thumb className="block size-5 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-5" />
       </span>

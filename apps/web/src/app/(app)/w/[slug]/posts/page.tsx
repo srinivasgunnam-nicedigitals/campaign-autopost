@@ -1,6 +1,6 @@
-import type { PostSummary } from '@cap/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { NewPostButton } from '@/components/NewPostButton';
 import { PageHeader } from '@/components/PageHeader';
 import { PostList } from '@/components/posts/PostList';
 import { StatTiles } from '@/components/posts/StatTiles';
@@ -9,8 +9,9 @@ import { Input } from '@/components/ui/input';
 import { workspacePath } from '@/lib/nav';
 import { filterOf, filterPosts, POST_FILTERS } from '@/lib/posts';
 import { recentResults } from '@/lib/results';
-import { getWorkspace, serverApi } from '@/lib/server-api';
+import { getPosts, getWorkspace } from '@/lib/server-api';
 import { cn } from '@/lib/utils';
+import { Board } from './Board';
 
 export const metadata: Metadata = { title: 'Posts · Campaign Autopost' };
 
@@ -23,35 +24,33 @@ export default async function PostsPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; view?: string }>;
 }) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const workspace = await getWorkspace(slug);
-  const posts = await serverApi<PostSummary[]>(
-    `/api/workspaces/${encodeURIComponent(workspace.slug)}/posts`,
-  );
+  const posts = await getPosts(workspace.slug);
   const tab = filterOf(query.status);
   const search = (query.q ?? '').slice(0, 100);
   const shown = filterPosts(posts, tab.key, search);
   const base = workspacePath(workspace.slug, 'posts');
+  // The board shows every stage at once; a single stage, or "List", is a plain list.
+  const asList = tab.key !== 'all' || query.view === 'list';
   const hrefFor = (key: string) => {
     const qs = new URLSearchParams();
     if (key !== 'all') qs.set('status', key);
+    else if (query.view === 'list') qs.set('view', 'list');
     if (search) qs.set('q', search);
     const s = qs.toString();
     return s ? `${base}?${s}` : base;
   };
   const recent = recentResults(posts, new Date());
+  const heading = `${tab.label} · ${shown.length} ${shown.length === 1 ? 'post' : 'posts'}`;
 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeader title="Posts" subtitle={`${workspace.name} · every post and how it did`} />
-        <Button asChild size="lg">
-          <Link href={workspacePath(workspace.slug, 'new')} className="no-underline">
-            <span className="text-primary-foreground">New post</span>
-          </Link>
-        </Button>
+        <NewPostButton slug={workspace.slug} />
       </div>
 
       <StatTiles
@@ -80,7 +79,7 @@ export default async function PostsPage({
               className={cn(
                 'flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium no-underline',
                 current
-                  ? 'bg-[#EFF6FF] text-[#1D4ED8]'
+                  ? 'bg-info text-info-foreground'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >
@@ -94,6 +93,7 @@ export default async function PostsPage({
       {/* A plain GET form: works before the page's scripts load, and keeps the tab. */}
       <form method="get" action={base} aria-label="Search posts" className="flex flex-wrap gap-2">
         {tab.key !== 'all' ? <input type="hidden" name="status" value={tab.key} /> : null}
+        {query.view === 'list' ? <input type="hidden" name="view" value="list" /> : null}
         <label htmlFor="post-search" className="sr-only">
           Search captions and campaigns
         </label>
@@ -118,23 +118,52 @@ export default async function PostsPage({
         ) : null}
       </form>
 
-      <PostList
-        slug={workspace.slug}
-        title={`${tab.label} · ${shown.length} ${shown.length === 1 ? 'post' : 'posts'}`}
-        posts={shown}
-        empty={
-          posts.length === 0 ? (
-            <>
-              No posts yet.{' '}
-              <Link href={workspacePath(workspace.slug, 'new')}>Make the first one</Link>.
-            </>
-          ) : search ? (
-            `No posts match “${search}”.`
-          ) : (
-            'No posts here.'
-          )
-        }
-      />
+      {tab.key === 'all' ? (
+        <nav aria-label="View" className="flex w-fit gap-1 rounded-md bg-card p-1">
+          {(['Board', 'List'] as const).map((view) => {
+            const list = view === 'List';
+            const qs = new URLSearchParams({
+              ...(list ? { view: 'list' } : {}),
+              ...(search ? { q: search } : {}),
+            }).toString();
+            return (
+              <Link
+                key={view}
+                href={qs ? `${base}?${qs}` : base}
+                aria-current={list === asList ? 'true' : undefined}
+                className={cn(
+                  'flex min-h-11 items-center rounded-[9px] px-4 text-sm text-muted-foreground no-underline',
+                  list === asList && 'bg-muted font-semibold text-foreground',
+                )}
+              >
+                {view}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+
+      {asList || shown.length === 0 ? (
+        <PostList
+          slug={workspace.slug}
+          title={heading}
+          posts={shown}
+          empty={
+            posts.length === 0 ? (
+              <>
+                No posts yet.{' '}
+                <Link href={workspacePath(workspace.slug, 'new')}>Make the first one</Link>.
+              </>
+            ) : search ? (
+              `No posts match “${search}”.`
+            ) : (
+              'No posts here.'
+            )
+          }
+        />
+      ) : (
+        <Board slug={workspace.slug} title={heading} posts={shown} />
+      )}
     </>
   );
 }
