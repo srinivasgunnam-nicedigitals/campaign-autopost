@@ -1,22 +1,33 @@
 @import "tailwindcss";
 
-/* Colours from the agreed mockups (docs/mockups). shadcn/ui components read these names. */
+/* The dark theme (the app has no light one). shadcn/ui components read these names; every text
+   colour keeps at least 4.5:1 on the surfaces it sits on. */
 :root {
-  --background: #f7f7f5;
-  --foreground: #18181b;
-  --card: #ffffff;
-  --card-foreground: #18181b;
+  color-scheme: dark;
+  --background: #0b0b0f;
+  --foreground: #ededf0;
+  --card: #13131a;
+  --card-foreground: #ededf0;
+  --field: #0f0f14;
   --primary: #2563eb;
   --primary-hover: #1d4ed8;
   --primary-foreground: #ffffff;
-  --muted: #f4f4f5;
-  --muted-foreground: #52525b;
-  --border: #e4e4e7;
-  --input: #d4d4d8;
-  --ring: #2563eb;
-  --destructive: #b91c1c;
-  --destructive-soft: #fef2f2;
-  --radius: 10px;
+  --muted: #1c1c25;
+  --muted-foreground: #a1a1aa;
+  --border: #26262f;
+  --input: #34343f;
+  --ring: #6c9bff;
+  --link: #93b4ff;
+  --link-hover: #c7d7ff;
+  --info: #172036;
+  --info-foreground: #dce6ff;
+  --ok: #0f2e1c;
+  --ok-foreground: #86efac;
+  --warn: #2b2010;
+  --warn-foreground: #fde68a;
+  --destructive: #fca5a5;
+  --destructive-soft: #3a1418;
+  --radius: 12px;
 }
 
 @theme inline {
@@ -24,6 +35,7 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-field: var(--field);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
@@ -32,11 +44,19 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-ok: var(--ok);
+  --color-ok-foreground: var(--ok-foreground);
+  --color-warn: var(--warn);
+  --color-warn-foreground: var(--warn-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-soft: var(--destructive-soft);
   --radius-md: var(--radius);
-  --radius-xl: 14px;
+  --radius-xl: 18px;
   --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), system-ui, sans-serif;
 }
 
 @layer base {
@@ -49,9 +69,13 @@
     font-family: var(--font-sans);
   }
   a {
-    color: #1d4ed8;
+    color: var(--link);
   }
   a:hover {
-    color: #1e3a8a;
+    color: var(--link-hover);
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--primary);
   }
 }

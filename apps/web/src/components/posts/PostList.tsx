@@ -30,7 +30,7 @@ export function PostList({
 }) {
   return (
     <Card className="gap-2 px-6 py-5">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <h2 className="font-display text-lg font-semibold">{title}</h2>
       {posts.length === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : null}
       <ul className="flex flex-col divide-y divide-border">
         {posts.map((p) => {

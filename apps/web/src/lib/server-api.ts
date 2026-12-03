@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Me, WorkspaceSummary } from '@cap/shared';
+import type { Me, PostSummary, WorkspaceSummary } from '@cap/shared';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
@@ -9,7 +9,7 @@ import { ApiError, readError } from './api';
 // internal address, so they cannot lean on the browser sending the cookie: the session is
 // forwarded by hand, and nothing else from the incoming request is.
 const SESSION_COOKIE = 'sid';
-const apiUrl = (process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000').replace(/\/+$/, '');
+const apiUrl = (process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4400').replace(/\/+$/, '');
 
 export const SERVER_FALLBACK = 'Something went wrong on our side. Please try again.';
 
@@ -53,3 +53,8 @@ export async function getWorkspace(slug: string): Promise<WorkspaceSummary> {
   if (!workspace) notFound();
   return workspace;
 }
+
+/** The brand's posts, newest change first, fetched once per request. */
+export const getPosts = cache((slug: string) =>
+  serverApi<PostSummary[]>(`/api/workspaces/${encodeURIComponent(slug)}/posts`),
+);

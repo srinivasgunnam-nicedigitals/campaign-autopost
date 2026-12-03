@@ -9,6 +9,9 @@ export const SECTIONS = [
   { segment: 'settings', label: 'Settings' },
 ] as const;
 
+// The Inbox arrives with WhatsApp, which is on hold: its page stays, the menu leaves it out.
+export const MENU = SECTIONS.filter((s) => s.segment !== 'inbox');
+
 export function workspacePath(slug: string, segment = 'home'): string {
   return `/w/${encodeURIComponent(slug)}/${segment}`;
 }

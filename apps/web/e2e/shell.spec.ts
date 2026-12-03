@@ -101,7 +101,7 @@ test('switch brands, a brand you do not belong to is a 404, and the menu stacks 
   expect(navBox.y + navBox.height).toBeLessThanOrEqual(mainBox.y + 1);
   expect(navBox.width).toBeGreaterThan(380);
   const links = menu.getByRole('link');
-  await expect(links).toHaveCount(7);
+  await expect(links).toHaveCount(6);
   for (const link of await links.all()) {
     const box = await link.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);

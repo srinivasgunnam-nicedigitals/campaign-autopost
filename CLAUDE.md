@@ -29,9 +29,9 @@ storage, queue and logins. It shares no code, data, accounts or infrastructure w
 
 | Area | Decision |
 |---|---|
-| Scope now | **Only Instagram and Facebook posting is built for now** (decided 2026-12-03). WhatsApp (Phases 4 and 5) and LinkedIn come in later phases: they may be planned, but are not implemented until the user says so. The brief's roadmap still has WhatsApp next. |
+| Scope now | **Only Instagram and Facebook posting is built for now** (decided 2026-12-03). WhatsApp (Phases 4 and 5) and LinkedIn come in later phases: they may be planned, but are not implemented until the user says so. |
 | Tenancy | One **workspace per brand**. A person can belong to several and switches with a brand switcher on every screen. Every query is scoped to the current workspace. Outside companies signing up is out of scope, but don't design it out. |
-| Roles | Per workspace: Creator (upload, edit), Approver (approve, schedule), Admin (brand settings; can also create, approve and schedule). Above all brands: Owner, the one super admin (creates workspaces, connects Meta accounts, and alone invites people and decides which brands each gets and with what role). Decided 2026-12-03 (`docs/superpowers/specs/2026-12-03-people-access-design.md`); the brief still says brand Admins manage users. |
+| Roles | Per workspace: Creator (upload, edit), Approver (approve, schedule), Admin (brand settings; can also create, approve and schedule). Above all brands: Owner, the one super admin (creates workspaces, connects Meta accounts, and alone invites people and decides which brands each gets and with what role). Decided 2026-12-03 (`docs/superpowers/specs/2026-12-03-people-access-design.md`). |
 | Approval | A creator cannot approve their own post unless the Owner allows it for that workspace. One approval covers every platform in the post. Editing after approval sends it back for approval. WhatsApp sends show an estimated cost before approval. Audit trail of who approved what. |
 | Stack | All TypeScript. Next.js + shadcn/ui dashboard, Fastify API, BullMQ on Redis worker, Postgres 16, MinIO (S3-compatible, must give temporary public links Instagram can fetch). |
 | Hosting | One VPS of its own, Docker Compose, Caddy for HTTPS on its own subdomain, India data centre. Nightly backups copied off the VPS. |
@@ -45,14 +45,23 @@ storage, queue and logins. It shares no code, data, accounts or infrastructure w
 | Inbox | Per brand. Replies arrive via Meta webhook (verify signature) as threads; unread count on Home. Free text inside the 24-hour window, approved template after. Assign + mark done. STOP unsubscribes automatically and confirms. No IG/FB comments or DMs yet. |
 | Reliability | A missed post is retried and the team alerted, never silently dropped. Limits kept in one settings file; read live limits from the API where Meta exposes them. |
 
-## Screens (Phase 0 mockups are the target)
+## Screens (dark theme, approved 2026-12-03)
 
-Home, New post, Review, Posts (every post with its results; each post's page is `/w/<slug>/posts/<id>`, and old `/review/<id>` links redirect), Calendar, Inbox, Settings (+ People and Owner tools, Owner only). Plain words on
-screen ("Post time", not "cron"); one main button per screen; AI warnings as plain sentences;
-cancel or undo until a post goes live; works on laptop and phone (sidebar stacks above content
-below 820px); touch targets ≥ 44px. Colours: accent `#2563EB`, ink `#18181B`, muted `#52525B`,
-border `#E4E4E7`, page `#F7F7F5`, active nav `#EFF6FF`/`#1D4ED8`, ok `#166534`, warning `#92400E`;
-font Inter (self-hosted via `next/font`). Never a raw `<select>` — use shadcn `Select`.
+The app is dark only. The target is the "Mix of 1–5 · every screen" page of the design canvas
+(https://claude.ai/artifact/AMiYhuQ7jzEexK68DErX7c); `docs/mockups/` is the older light design,
+still useful for what each screen holds.
+
+Home, New post, Review (one post at a time beside its queue, `?post=<id>`), Posts (board of stages,
+or a list; each post's page is `/w/<slug>/posts/<id>`, and old `/review/<id>` links redirect),
+Calendar (week by default, `?month=` for a month; drag to move), Inbox (page kept, left out of the
+menu while WhatsApp is on hold), Settings (+ People and Owner tools, Owner only). Ctrl/⌘ K opens
+"Search or jump to". Plain words on screen ("Post time", not "cron"); one main button per screen;
+AI warnings as plain sentences; cancel or undo until a post goes live; works on laptop and phone
+(sidebar stacks above content below 820px); touch targets ≥ 44px. Colours are the tokens in
+`apps/web/src/app/globals.css` (page `#0B0B0F`, surface `#13131A`, accent `#2563EB`, text
+`#EDEDF0`, muted `#A1A1AA`) — use the token classes, not hex values; text ≥ 4.5:1. Fonts Inter and
+Space Grotesk (headings), self-hosted via `next/font`. Never a raw `<select>` — use shadcn
+`Select`.
 
 ---
 
@@ -125,9 +134,9 @@ LinkedIn code, until the user says so. The LinkedIn plan is written and on hold 
 ## Architecture
 
 ```
-apps/api       Fastify 5 + fastify-type-provider-zod. Auth, workspaces, invites, Meta. Port 4000.
+apps/api       Fastify 5 + fastify-type-provider-zod. Auth, workspaces, invites, Meta. Port 4400.
 apps/worker    Publishes due posts (polls Postgres every 30 s), AI drafts and email (BullMQ).
-apps/web       Next.js 15 App Router + Tailwind + shadcn/ui. Port 3000. Proxies /api/* to the API.
+apps/web       Next.js 15 App Router + Tailwind + shadcn/ui. Port 3400. Proxies /api/* to the API.
 packages/core  Server code the API and worker share: Graph client, storage, AI providers, publishing.
 packages/db    Drizzle ORM schema + migrations (postgres.js). `@cap/db/testing` → withTestDb().
 packages/shared  Zod schemas and the role matrix `can(actor, action)`, shared by api and web.
@@ -166,7 +175,7 @@ cp .env.example .env        # fill in; dev values for the local stack are in the
 pnpm install
 pnpm docker:up              # cap-dev: Postgres 127.0.0.1:5532, Redis 6479, MinIO 9200 (console 9201), Mailpit SMTP 1125 / UI http://127.0.0.1:8025
 pnpm db:migrate
-pnpm dev                    # api :4000, web :3000, worker
+pnpm dev                    # api :4400, web :3400, worker
 pnpm owner:create --email you@company.com   # prints an Owner invite link
 ```
 
@@ -180,10 +189,14 @@ pnpm owner:create --email you@company.com   # prints an Owner invite link
 | `pnpm --filter @cap/web test:e2e` | Playwright (chromium) |
 | `pnpm db:generate` | new migration from schema changes (drizzle-kit; its rename prompt needs a real terminal) |
 
+**Dev ports:** web 3400, API 4400. Aivastra runs on the same machine and its ports are fixed 
+(3000, 3010, 4000, 4100, 4200, 4175/4180, 5173-5180, 5432, 6379, 9000/9001): never use them here, 
+for dev servers or test runs.
+
 **E2E notes:** use `waitUntil: 'domcontentloaded'`, never `networkidle`. Global setup starts its
-own API (pointed at the Graph stub `e2e/graph-stub.ts`) on `E2E_API_PORT` (default 4000) and
-refuses if the port is busy — stop any dev API first, or use `E2E_API_PORT=4100` and start the web
-dev server with `API_INTERNAL_URL=http://127.0.0.1:4100`. Start the web server yourself; if a
+own API (pointed at the Graph stub `e2e/graph-stub.ts`) on `E2E_API_PORT` (default 4400) and
+refuses if the port is busy — stop any dev API first, or use `E2E_API_PORT=4600` and start the web
+dev server with `API_INTERNAL_URL=http://127.0.0.1:4600`. Start the web server yourself; if a
 `pnpm dev` is already running, give the test server its own build folder (`NEXT_DIST_DIR=.next-e2e`
 on both `next build` and `next start`), or the two servers corrupt each other's `.next`. The e2e API
 never gets the `AI_*` settings, so a real AI key in `.env` is never called. Users and

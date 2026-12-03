@@ -4,7 +4,7 @@ import type { NextConfig } from 'next';
 // httpOnly `sid` cookie is first-party and never readable from script.
 // Resolved at `next build`: rewrites are serialised into .next/routes-manifest.json, so the
 // deploy must pass API_INTERNAL_URL as a build argument, not only as a runtime env var.
-const apiUrl = (process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4000').replace(/\/+$/, '');
+const apiUrl = (process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:4400').replace(/\/+$/, '');
 
 const NO_REFERRER = { key: 'Referrer-Policy', value: 'no-referrer' };
 

@@ -46,7 +46,7 @@ test('every post in one place, with its results, linked from Home', async ({ pag
 
   // Search keeps working with no scripts involved: it is a plain form.
   await page.getByLabel('Search captions and campaigns').fill(caption.toUpperCase());
-  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'All · 1 post' })).toBeVisible();
 
   // The post: its results per platform, a link out, and a way back.

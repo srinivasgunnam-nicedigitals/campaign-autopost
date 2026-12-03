@@ -35,7 +35,7 @@ describe('serverApi()', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
-        throw new TypeError('fetch failed: connect ECONNREFUSED 127.0.0.1:4000');
+        throw new TypeError('fetch failed: connect ECONNREFUSED 127.0.0.1:4400');
       }),
     );
     const err = await serverApi('/api/me').catch((e: unknown) => e);
@@ -57,7 +57,7 @@ describe('serverApi()', () => {
     vi.stubGlobal('fetch', fetchMock);
     await expect(serverApi('/api/me')).resolves.toEqual({ ok: true });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('http://127.0.0.1:4000/api/me');
+    expect(url).toBe('http://127.0.0.1:4400/api/me');
     expect(init.cache).toBe('no-store');
     expect(new Headers(init.headers).get('cookie')).toBe(`sid=${encodeURIComponent('abc.def+/=')}`);
   });

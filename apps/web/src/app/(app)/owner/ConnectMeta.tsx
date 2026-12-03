@@ -60,7 +60,7 @@ export function ConnectMeta({ initial }: { initial: ConnectionStatus }) {
     <SettingsCard title="Connect Meta">
       {status.connected ? (
         <div className="flex flex-col gap-1 text-sm">
-          <p className="font-medium text-[#166534]">
+          <p className="font-medium text-ok-foreground">
             Connected on {formatLongDate(status.connectedAt)}
           </p>
           <p className="text-muted-foreground">
@@ -120,7 +120,7 @@ export function ConnectMeta({ initial }: { initial: ConnectionStatus }) {
         <Button
           type="button"
           variant="ghost"
-          className="self-start px-0 font-medium text-[#1D4ED8] underline underline-offset-2 hover:bg-transparent hover:text-[#1E3A8A]"
+          className="self-start px-0 font-medium text-link underline underline-offset-2 hover:bg-transparent hover:text-foreground"
           onClick={() => setEditing(true)}
           disabled={!hydrated}
         >

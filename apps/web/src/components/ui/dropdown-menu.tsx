@@ -75,7 +75,7 @@ function DropdownMenuRadioItem({
             height="16"
             viewBox="0 0 24 24"
             fill="none"
-            stroke="#1D4ED8"
+            stroke="var(--link)"
             strokeWidth="2.2"
           >
             <path d="M5 12l5 5 9-10" />

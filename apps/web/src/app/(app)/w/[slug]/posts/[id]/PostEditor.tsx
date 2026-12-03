@@ -29,6 +29,7 @@ import { PLATFORM_LABEL, postKind, postTitle, STATUS_LABEL, toHashtags } from '@
 import { useHydrated } from '@/lib/use-hydrated';
 import { Preview } from './Preview';
 import { Results } from './Results';
+import { Steps } from './Steps';
 
 const fieldsOf = (p: PostDetail) => ({
   instagramCaption: p.instagramCaption,
@@ -59,6 +60,7 @@ export function PostEditor({
   profile,
   isOwner,
   role,
+  review = false,
 }: {
   slug: string;
   brandName: string;
@@ -67,6 +69,8 @@ export function PostEditor({
   profile: BrandProfileBody;
   isOwner: boolean;
   role: Role | null;
+  /** Shown beside the Review queue, which has its own heading. */
+  review?: boolean;
 }) {
   const router = useRouter();
   const hydrated = useHydrated();
@@ -137,6 +141,11 @@ export function PostEditor({
     setNotice(null);
     try {
       await action();
+      // Keep the Review queue in step without swapping this post out from under the person.
+      if (review) {
+        router.replace(`${workspacePath(slug, 'review')}?post=${post.id}`, { scroll: false });
+        router.refresh();
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
       // The post may have changed underneath us. If someone else changed it, show their version,
@@ -215,21 +224,29 @@ export function PostEditor({
 
   return (
     <>
-      <Link
-        href={workspacePath(slug, 'posts')}
-        className="-mb-3 flex min-h-11 w-fit items-center text-sm text-muted-foreground"
-      >
-        ← All posts
-      </Link>
+      {review ? null : (
+        <Link
+          href={workspacePath(slug, 'posts')}
+          className="-mb-3 flex min-h-11 w-fit items-center text-sm"
+        >
+          ← All posts
+        </Link>
+      )}
       <PageHeader
-        title={`${postTitle(post)} · ${postKind(post)}`}
+        as={review ? 'h2' : 'h1'}
+        title={
+          review && canApprove && post.status === 'in_review'
+            ? `Approve ${postTitle(post)}?`
+            : `${postTitle(post)} · ${postKind(post)}`
+        }
         subtitle={`From ${post.authorName} · ${where} · ${STATUS_LABEL[post.status]}${
           post.platforms.length > 1 ? ' · one approval covers both' : ''
         }`}
       />
+      <Steps status={post.status} />
       <Results targets={post.targets} />
       {post.sendBackNote && post.status === 'draft' ? (
-        <p className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3.5 text-sm text-[#78350F]">
+        <p className="rounded-xl bg-warn px-4 py-3.5 text-sm text-warn-foreground">
           <strong>Sent back:</strong> {post.sendBackNote}
         </p>
       ) : null}
@@ -249,7 +266,7 @@ export function PostEditor({
       {issues.length > 0 && !published ? (
         <div
           role="alert"
-          className="flex flex-col gap-1 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3.5 text-sm text-[#78350F]"
+          className="flex flex-col gap-1 rounded-xl bg-warn px-4 py-3.5 text-sm text-warn-foreground"
         >
           <strong>Please check:</strong>
           <ul className="list-disc pl-5">
@@ -284,11 +301,14 @@ export function PostEditor({
                   key={text}
                   type="button"
                   disabled={disabled}
+                  aria-pressed={fields.instagramCaption === text}
                   onClick={() => set('instagramCaption')(text)}
-                  className="min-h-11 cursor-pointer whitespace-pre-wrap rounded-md border border-border px-3.5 py-3 text-left text-sm hover:bg-muted"
+                  className="min-h-11 cursor-pointer whitespace-pre-wrap rounded-xl border border-border px-3.5 py-3 text-left text-sm hover:bg-muted aria-pressed:border-primary aria-pressed:bg-info"
                 >
                   {text}
-                  <span className="mt-1 block font-semibold text-primary">Use this one</span>
+                  <span className="mt-1 block font-semibold text-link">
+                    {fields.instagramCaption === text ? 'Using this one' : 'Use this one'}
+                  </span>
                 </button>
               ))}
             </fieldset>
@@ -435,12 +455,13 @@ export function PostEditor({
               <Button
                 type="button"
                 variant="ghost"
+                className="mr-auto text-destructive"
                 disabled={disabled}
                 onClick={() => {
                   if (!window.confirm('Delete this post?')) return;
                   void run(async () => {
                     await send('', 'DELETE');
-                    router.push(workspacePath(slug, 'posts'));
+                    router.push(workspacePath(slug, review ? 'review' : 'posts'));
                   });
                 }}
               >

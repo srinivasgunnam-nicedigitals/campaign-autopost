@@ -1,4 +1,10 @@
-import { formatDateTime, METRICS, type PostDetail, type PostMetrics } from '@cap/shared';
+import {
+  formatDateTime,
+  METRICS,
+  type PostDetail,
+  type PostMetrics,
+  sumMetrics,
+} from '@cap/shared';
 import { Card } from '@/components/ui/card';
 import { formatCount, PLATFORM_LABEL } from '@/lib/posts';
 
@@ -15,11 +21,24 @@ const ROWS: { key: keyof PostMetrics; label: string }[] = [
 export function Results({ targets }: { targets: PostDetail['targets'] }) {
   const posted = targets.filter((t) => t.status === 'published');
   if (posted.length === 0) return null;
+  const total = posted.length > 1 ? sumMetrics(posted.map((t) => t.metrics)) : null;
   return (
     <Card aria-labelledby="results-title" className="gap-4 px-6 py-5">
       <h2 id="results-title" className="text-base font-semibold">
         Results
       </h2>
+      {total ? (
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-px overflow-hidden rounded-xl border border-border bg-border">
+          {ROWS.filter(({ key }) => total[key] !== null).map(({ key, label }) => (
+            <div key={key} className="flex flex-col bg-field px-4 py-3">
+              <dt className="text-[13px] text-muted-foreground">{label}, both</dt>
+              <dd className="font-display text-2xl font-semibold">
+                {formatCount(total[key] as number)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
       <div className="flex flex-wrap gap-6">
         {posted.map((t) => {
           const name = PLATFORM_LABEL[t.platform];

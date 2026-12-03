@@ -9,8 +9,8 @@ import { ApiError, api } from '@/lib/api';
 import { type BrandAccount, PLATFORM_NAME } from '@/lib/settings';
 import { useHydrated } from '@/lib/use-hydrated';
 
-const OK = 'text-[#166534]';
-const PROBLEM = 'text-[#92400E]';
+const OK = 'text-ok-foreground';
+const PROBLEM = 'text-warn-foreground';
 
 /**
  * The brand's Meta accounts and the one button that proves we can post to them. Shown to people
