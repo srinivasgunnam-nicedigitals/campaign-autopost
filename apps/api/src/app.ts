@@ -9,6 +9,7 @@ import type { AppDeps } from './deps.js';
 import { inviteRoutes } from './invites/routes.js';
 import { reqSerializer } from './log-redact.js';
 import { metaRoutes } from './meta/routes.js';
+import { peopleRoutes } from './people/routes.js';
 import { dbPlugin } from './plugins/db.js';
 import { errorsPlugin } from './plugins/errors.js';
 import { postRoutes } from './posts/routes.js';
@@ -74,6 +75,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(authRoutes, { prefix: '/api' });
   await app.register(workspaceRoutes, { prefix: '/api' });
   await app.register(inviteRoutes, { prefix: '/api' });
+  await app.register(peopleRoutes, { prefix: '/api' });
   await app.register(metaRoutes, { prefix: '/api' });
   await app.register(brandRoutes, { prefix: '/api' });
   await app.register(postRoutes, { prefix: '/api' });

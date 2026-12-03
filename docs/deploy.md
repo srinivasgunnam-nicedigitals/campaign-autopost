@@ -103,8 +103,7 @@ Then set the rest:
 
 - `APP_DOMAIN`: the subdomain only, no `https://`, e.g. `campaigns.yourcompany.com`.
 - `TRUST_PROXY_HOPS`: leave at `1` (Caddy is the one proxy in front of the API).
-- `SMTP_URL`, `MAIL_FROM`: your email provider's SMTP details. Invites and password resets are
-  sent through it.
+- `SMTP_URL`, `MAIL_FROM`: your email provider's SMTP details. Invites are sent through it.
 - `META_GRAPH_VERSION`, `META_BUSINESS_ID`: as used during setup (Task 0).
 - `BACKUP_REMOTE`: set in step 6. Leave the placeholder for now.
 - `BACKUP_PING_URL` (optional, recommended): the address a "dead man's switch" monitor gives you.
@@ -312,7 +311,7 @@ Then build, `dc up -d`, and check the health URL and a media link (step 9).
 Phase 1 is done when all of these hold. Record the result, with the date, in `docs/progress.md`.
 
 1. **Owner and one Admin can log in.** The Owner logs in (step 5), creates the launch brand's
-   workspace under Owner tools, invites one person as Admin from the brand's Settings, and that
+   workspace under Owner tools, invites one person as Admin of it from People, and that
    person accepts the email invite and logs in. (The invite arriving by email also proves SMTP.)
 2. **The launch brand's three Meta accounts are assigned.** Owner tools: connect the Meta
    system-user token. Brand Settings: assign its Facebook Page, Instagram account and WhatsApp

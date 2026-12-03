@@ -1,18 +1,17 @@
 import { eq, schema } from '@cap/db';
-import { CreateWorkspaceBody, can, MemberRoleBody } from '@cap/shared';
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import { CreateWorkspaceBody, can } from '@cap/shared';
+import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { recordAudit } from '../audit.js';
-import { forbidden, notFound, requireWorkspace, type WorkspaceRow } from './guard.js';
-import { changeRole, createWorkspace, LastAdminError, removeMember } from './service.js';
+import { forbidden, requireWorkspace, type WorkspaceRow } from './guard.js';
+import { createWorkspace } from './service.js';
 
 const PatchWorkspaceBody = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   allowSelfApproval: z.boolean().optional(),
 });
 const Params = z.object({ slug: z.string() });
-const MemberParams = z.object({ slug: z.string(), userId: z.uuid() });
 
 const summary = (w: WorkspaceRow) => ({
   id: w.id,
@@ -20,11 +19,6 @@ const summary = (w: WorkspaceRow) => ({
   slug: w.slug,
   allowSelfApproval: w.allowSelfApproval,
 });
-
-const lastAdmin = (reply: FastifyReply) =>
-  reply
-    .status(409)
-    .send({ error: { code: 'last_admin', message: 'A brand needs at least one admin' } });
 
 export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -105,55 +99,6 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
         .innerJoin(schema.users, eq(schema.users.id, schema.workspaceMembers.userId))
         .where(eq(schema.workspaceMembers.workspaceId, ws.id))
         .orderBy(schema.users.email);
-    },
-  );
-
-  r.patch(
-    '/workspaces/:slug/members/:userId',
-    {
-      schema: { params: MemberParams, body: MemberRoleBody },
-      preHandler: [app.requireUser, requireWorkspace('team.manage')],
-    },
-    async (req, reply) => {
-      const user = req.user;
-      if (!user) return notFound(reply);
-      const ws = req.workspace as WorkspaceRow;
-      try {
-        const found = await changeRole(app.db, audit(), {
-          actorId: user.id,
-          workspaceId: ws.id,
-          userId: req.params.userId,
-          role: req.body.role,
-        });
-        return found ? { ok: true } : notFound(reply);
-      } catch (err) {
-        if (err instanceof LastAdminError) return lastAdmin(reply);
-        throw err;
-      }
-    },
-  );
-
-  r.delete(
-    '/workspaces/:slug/members/:userId',
-    {
-      schema: { params: MemberParams },
-      preHandler: [app.requireUser, requireWorkspace('team.manage')],
-    },
-    async (req, reply) => {
-      const user = req.user;
-      if (!user) return notFound(reply);
-      const ws = req.workspace as WorkspaceRow;
-      try {
-        const found = await removeMember(app.db, audit(), {
-          actorId: user.id,
-          workspaceId: ws.id,
-          userId: req.params.userId,
-        });
-        return found ? { ok: true } : notFound(reply);
-      } catch (err) {
-        if (err instanceof LastAdminError) return lastAdmin(reply);
-        throw err;
-      }
     },
   );
 }

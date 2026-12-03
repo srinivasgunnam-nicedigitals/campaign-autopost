@@ -7,7 +7,6 @@ import { getMe, serverApi } from '@/lib/server-api';
 import type { ConnectionStatus, DiscoveredAsset } from '@/lib/settings';
 import { AssignAccounts } from './AssignAccounts';
 import { ConnectMeta } from './ConnectMeta';
-import { InviteOwner } from './InviteOwner';
 import { NewBrand } from './NewBrand';
 
 export const metadata: Metadata = { title: 'Owner tools · Campaign Autopost' };
@@ -42,7 +41,6 @@ export default async function OwnerPage() {
       {connection.connected ? (
         <AssignAccounts assets={assets} loadError={loadError} brands={brands} />
       ) : null}
-      <InviteOwner />
     </AppShell>
   );
 }

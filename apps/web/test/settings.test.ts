@@ -5,7 +5,7 @@ import {
   formatLongDate,
   groupByPlatform,
   inviteSentMessage,
-  roleChangedMessage,
+  listNames,
   settingsAccess,
 } from '../src/lib/settings';
 
@@ -19,10 +19,10 @@ describe('settingsAccess', () => {
     });
   });
 
-  it('an admin manages the brand and team, but not self-approval', () => {
+  it('an admin manages the brand, but not the team or self-approval', () => {
     expect(settingsAccess({ isOwner: false, role: 'admin' })).toEqual({
       brandSettings: true,
-      manageTeam: true,
+      manageTeam: false,
       selfApproval: false,
       readOnly: false,
     });
@@ -75,16 +75,6 @@ describe('assignedTo', () => {
   });
 });
 
-describe('roleChangedMessage', () => {
-  it.each([
-    ['admin', 'sam@example.com is now an admin.'],
-    ['approver', 'sam@example.com is now an approver.'],
-    ['creator', 'sam@example.com is now a creator.'],
-  ] as const)('%s', (role, text) => {
-    expect(roleChangedMessage('sam@example.com', role)).toBe(text);
-  });
-});
-
 describe('Owner tools path', () => {
   it('is /owner, and the brand switcher there goes to the brand Home', () => {
     expect(OWNER_PATH).toBe('/owner');
@@ -101,5 +91,13 @@ describe('inviteSentMessage', () => {
     expect(inviteSentMessage('sam@example.com', false)).toBe(
       "We saved the invite for sam@example.com, but the email didn't go out. Try again in a few minutes.",
     );
+  });
+});
+
+describe('listNames', () => {
+  it('reads as a plain list', () => {
+    expect(listNames(['Bakery'])).toBe('Bakery');
+    expect(listNames(['Bakery', 'Gym'])).toBe('Bakery and Gym');
+    expect(listNames(['Bakery', 'Gym', 'Salon'])).toBe('Bakery, Gym and Salon');
   });
 });

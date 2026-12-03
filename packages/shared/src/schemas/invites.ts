@@ -1,13 +1,6 @@
 import { z } from 'zod';
-import { RoleSchema } from '../roles.js';
 
-const Email = z.string().trim().toLowerCase().pipe(z.email());
-
-export const InviteBody = z.object({
-  email: Email,
-  role: RoleSchema,
-});
-export type InviteBody = z.infer<typeof InviteBody>;
+export const Email = z.string().trim().toLowerCase().pipe(z.email());
 
 export const AcceptInviteBody = z.object({
   name: z.string().trim().min(1).max(80),

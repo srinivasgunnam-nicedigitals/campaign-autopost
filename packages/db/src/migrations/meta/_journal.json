@@ -36,6 +36,13 @@
       "when": 1796277629109,
       "tag": "0004_ordinary_boom_boom",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796283162023,
+      "tag": "0005_rich_sugar_man",
+      "breakpoints": true
     }
   ]
 }

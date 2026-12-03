@@ -42,7 +42,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
       />
       {access.readOnly ? (
         <p className="rounded-xl border border-border bg-card px-6 py-4 text-sm text-muted-foreground">
-          Only admins can change brand settings and the team.
+          Only admins can change brand settings.
         </p>
       ) : null}
       {accounts ? <AccountsSection slug={workspace.slug} accounts={accounts} /> : null}

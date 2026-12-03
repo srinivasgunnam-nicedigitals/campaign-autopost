@@ -64,10 +64,10 @@ export const ROLE_LABEL: Record<Role, string> = {
   creator: 'Creator',
 };
 
-/** "sam@example.com is now an approver." */
-export function roleChangedMessage(who: string, role: Role): string {
-  const article = role === 'creator' ? 'a' : 'an';
-  return `${who} is now ${article} ${role}.`;
+/** "Bakery", "Bakery and Gym", "Bakery, Gym and Salon". */
+export function listNames(names: string[]): string {
+  const last = names.at(-1) ?? '';
+  return names.length < 2 ? last : `${names.slice(0, -1).join(', ')} and ${last}`;
 }
 
 /** After an invite: the email is queued separately, and a queue outage does not undo the invite. */

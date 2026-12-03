@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isActivePath, switchSlugPath, workspacePath } from '../src/lib/nav';
+import {
+  isActivePath,
+  OWNER_PATH,
+  PEOPLE_PATH,
+  switchSlugPath,
+  workspacePath,
+} from '../src/lib/nav';
 
 describe('switchSlugPath', () => {
   it.each([
@@ -35,5 +41,11 @@ describe('isActivePath', () => {
     expect(isActivePath('/w/a/review/12', '/w/a/review')).toBe(true);
     expect(isActivePath('/w/a/reviews', '/w/a/review')).toBe(false);
     expect(isActivePath('/w/a/home', '/w/a/review')).toBe(false);
+  });
+
+  it('marks only People, not Owner tools, on the People page', () => {
+    expect(isActivePath(PEOPLE_PATH, PEOPLE_PATH)).toBe(true);
+    expect(isActivePath(PEOPLE_PATH, OWNER_PATH)).toBe(false);
+    expect(isActivePath(OWNER_PATH, OWNER_PATH)).toBe(true);
   });
 });

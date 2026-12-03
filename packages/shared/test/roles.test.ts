@@ -12,12 +12,17 @@ const ALL_ACTIONS: Action[] = [
   'workspace.selfApproval',
 ];
 
-const OWNER_ONLY: Action[] = ['accounts.connect', 'workspace.create', 'workspace.selfApproval'];
+const OWNER_ONLY: Action[] = [
+  'team.manage',
+  'accounts.connect',
+  'workspace.create',
+  'workspace.selfApproval',
+];
 
 const ROLE_ACTIONS: Record<Role, Action[]> = {
   creator: ['post.create'],
   approver: ['post.create', 'post.approve', 'post.schedule'],
-  admin: ['post.create', 'post.approve', 'post.schedule', 'brand.settings', 'team.manage'],
+  admin: ['post.create', 'post.approve', 'post.schedule', 'brand.settings'],
 };
 
 describe('can', () => {
