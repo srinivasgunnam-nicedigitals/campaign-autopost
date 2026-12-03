@@ -1,0 +1,26 @@
+{
+  "name": "@cap/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:integration": "vitest run --passWithNoTests int.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@aws-sdk/client-s3": "^3.1182.0",
+    "@aws-sdk/s3-request-presigner": "^3.1182.0",
+    "@cap/db": "workspace:*",
+    "@cap/shared": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}

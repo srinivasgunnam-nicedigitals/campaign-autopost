@@ -181,7 +181,9 @@ test('an admin of the brand manages the team and checks accounts, but has no Own
   await expect(
     page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Owner tools' }),
   ).toHaveCount(0);
-  await expect(page.getByText('Only admins can change these settings.')).toHaveCount(0);
+  await expect(page.getByText('Only admins can change brand settings and the team.')).toHaveCount(
+    0,
+  );
 
   // Role picker: a styled Select, and the change sticks.
   const creatorRole = team.getByRole('combobox', { name: `Role for ${creator.email}` });
@@ -228,7 +230,7 @@ test('a creator sees Settings read-only', async ({ page }) => {
   await expect(
     page.getByRole('heading', { level: 1, name: `Settings · ${brandB.name}` }),
   ).toBeVisible();
-  await expect(page.getByText('Only admins can change these settings.')).toBeVisible();
+  await expect(page.getByText('Only admins can change brand settings and the team.')).toBeVisible();
   const team = page.getByRole('region', { name: 'Team' });
   await expect(team.getByText(creator.email)).toBeVisible();
   // Roles as plain text, no picker, no invite.

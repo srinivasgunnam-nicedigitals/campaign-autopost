@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/env.js';
+import { testEnvSource } from './helpers/app.js';
 
 const valid = {
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
@@ -42,5 +43,17 @@ describe('loadEnv', () => {
     expect(message).toMatch(/TOKEN_ENC_KEY/);
     expect(message).toMatch(/32 bytes/);
     expect(message).not.toContain(bad);
+  });
+});
+
+describe('production placeholders', () => {
+  it('refuses to start with the example storage keys, naming them but not their values', () => {
+    const src = {
+      ...testEnvSource,
+      NODE_ENV: 'production',
+      S3_SECRET_KEY: 'change-me-minio-secret',
+    };
+    expect(() => loadEnv(src)).toThrow(/S3_SECRET_KEY: still has the example placeholder/);
+    expect(() => loadEnv(src)).not.toThrow(/change-me-minio-secret/);
   });
 });

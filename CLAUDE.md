@@ -61,8 +61,8 @@ font Inter (self-hosted via `next/font`). Never a raw `<select>` — use shadcn 
 |---|---|---|
 | 0 | Mockups of the six screens | Done 2026-12-01 (`docs/mockups/`) |
 | 1 | Foundations: logins, invites, workspaces and roles, audit log, Meta connection + per-brand account assignment + "Check connection", dashboard shell, Settings, Owner tools, production deploy | **Code merged to `main` 2026-12-01** (`a987bd8`). **Gate still open** — see Pending |
-| 2 | AI drafts (captions, hashtags, alternatives, issues, guardrails) | Not started; no plan yet |
-| 3 | Publishing FB + IG, calendar, retries + alerts | Not started |
+| 2 | AI drafts (captions, hashtags, alternatives, issues, guardrails) | **Code complete 2026-12-03** (branch `phase-2-3-posts-publishing`). Never run against a live AI provider |
+| 3 | Publishing FB + IG, calendar, retries + alerts | **Code complete 2026-12-03** (same branch). Never published to real Meta accounts: gate is `docs/deploy.md` section 10 |
 | 4 | WhatsApp campaigns, CSV contacts, cost estimate, analytics | Not started |
 | 5 | WhatsApp inbox | Not started |
 | Later | LinkedIn, best-time hints, more languages, contact signup page | — |
@@ -71,8 +71,9 @@ Phase 1 plan (with Global Constraints and Review Focus): `docs/superpowers/plans
 It was executed task by task with an implementer + reviewer per task and a final whole-branch review.
 Nothing is deployed to a real server yet.
 
-Home, New post, Review, Calendar and Inbox currently render a "This screen arrives in Phase N"
-placeholder inside the real shell (Home 3, New post 2, Review 2, Calendar 3, Inbox 5).
+Home, New post, Review (list and post page), Calendar and the brand voice and campaign parts of
+Settings are built. Inbox still shows its "arrives in Phase 5" placeholder.
+Phases 2 and 3 plan: `docs/superpowers/plans/2026-12-03-phase-2-3-posts-ai-publishing.md`.
 
 ## Pending
 
@@ -90,12 +91,17 @@ placeholder inside the real shell (Home 3, New post 2, Review 2, Calendar 3, Inb
    the Instagram check is fine with its test image being deleted right after the container is
    created. Record the result in `docs/progress.md` (create it; dated, newest first).
 
-### B. Must do before Phase 3 (real media goes public)
-- Refuse to start with placeholder `POSTGRES_PASSWORD` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` (compose `${VAR:?}` + a `change-me*` check). With default keys anyone could sign GET/list requests through the media host.
-- Least-privilege MinIO user for the app (created in `bucket-init`); today the app uses MinIO root credentials and the root access key appears in every presigned URL.
-- Safe `Content-Type` / `Content-Disposition` on stored objects (the media host is same-site with the app for SameSite cookies).
-- Alerting on failed nightly backups (at least a dead-man check) and a cap on local copies kept after failed runs (they accumulate until the disk fills).
-- Worker healthcheck in prod compose.
+### B. Phases 2 and 3: still open
+- Add the AI provider and key (`docs/deploy.md`, "Turning on AI drafts") and check a real draft.
+  `AI_MODEL` is required for Gemini and OpenAI; Claude has a default.
+- Run the publishing gate on real accounts (`docs/deploy.md` section 10). Instagram must be able to
+  fetch media from the public `media.` host, so this needs the VPS.
+- Not built: daily token health check; reading Meta's live publishing limit; audio transcripts;
+  UI for archiving a brand.
+- Known limits: two people editing one post at once is last-save-wins; a draft stays "pending" if
+  the worker dies while writing it (editing the post clears it); once one platform has a post, it
+  can no longer be edited or unscheduled, even if the other is still waiting; videos could not be
+  tried end to end locally (no ffmpeg on the dev machine).
 
 ### C. Deferred backlog from Phase 1 reviews (fix when touching the area; none block)
 - **API/db:** `connectedAt` is read from the newest `meta.connect` audit row — prefer a `connected_at` column; no FK on `audit_log.workspace_id` (deliberate: audit outlives brands — comment it); `invites.role` has no CHECK; no indexes on FK columns (`members.user_id`, `workspace_accounts.workspace_id`, `audit_log.workspace_id`); no-op workspace/role updates still write audit rows; `createWorkspace` loads all slugs; `/api/me` filters non-owner workspaces in JS not SQL; zod issue text and some framework 4xx (404/413/415) messages aren't fully plain English; account check isn't audited; owner page runs live Meta discovery on every load; archived brands are inconsistent (hidden in `/api/me`, reachable by guard, still shown as holders in `/meta/assets`); `PUT /workspaces/:slug/accounts` refuses the whole set if any chosen Page lost access; same-brand concurrent assign says "another brand"; `serverApi` `res.text()` outside try; API binds 0.0.0.0 in dev (add a `HOST` env).
@@ -104,10 +110,8 @@ placeholder inside the real shell (Home 3, New post 2, Review 2, Calendar 3, Inb
 - **Infra:** apk packages (rclone, supercronic) in the backup image unversioned; Chainguard digest pins may stop being pullable (re-pin steps in `docs/deploy.md`); runtime images carry dev deps (tsx runs TS source) and web uses `next start` not standalone; full restore leaves objects newer than the backup; `SMTP_URL` password must be URL-encoded.
 
 ### D. Next for an agent
-When the user asks, write the Phase 2 plan (`docs/superpowers/plans/YYYY-MM-DD-phase-2-ai-drafts.md`)
-from the brief and the decisions above, following the Phase 1 plan's shape (Global Constraints,
-Review Focus, tasks with Files/Interfaces/Steps). Ask the user which AI provider to start with if
-the brief doesn't settle it. Don't start Phase 3+ work before Section B is scheduled.
+When the user asks, write the Phase 4 plan (WhatsApp campaigns, CSV contacts, cost estimate,
+analytics) from the brief and the decisions above, in the shape of the earlier plans.
 
 ---
 
@@ -115,8 +119,9 @@ the brief doesn't settle it. Don't start Phase 3+ work before Section B is sched
 
 ```
 apps/api       Fastify 5 + fastify-type-provider-zod. Auth, workspaces, invites, Meta. Port 4000.
-apps/worker    BullMQ consumer. Today: invite emails (nodemailer). Later: publishing, AI, WhatsApp.
+apps/worker    Publishes due posts (polls Postgres every 30 s), AI drafts and email (BullMQ).
 apps/web       Next.js 15 App Router + Tailwind + shadcn/ui. Port 3000. Proxies /api/* to the API.
+packages/core  Server code the API and worker share: Graph client, storage, AI providers, publishing.
 packages/db    Drizzle ORM schema + migrations (postgres.js). `@cap/db/testing` → withTestDb().
 packages/shared  Zod schemas and the role matrix `can(actor, action)`, shared by api and web.
 infra/         Dev + prod compose, Caddyfile, backup image/script/cron.
@@ -128,6 +133,12 @@ All packages are scoped `@cap/*`. Node ≥ 22, ESM only, TypeScript strict (root
 - **Workspace isolation:** `requireWorkspace(action?)` resolves membership fresh on every request (no cache). A missing brand and a brand you're not in both return the same **404** — never 403. Every workspace-scoped query filters by `workspaceId`. The web resolves membership from `/api/me` and calls `notFound()`.
 - **Roles:** `can({isOwner, role}, action)` in `packages/shared/src/roles.ts`. Actions: `post.create`, `post.approve`, `post.schedule`, `brand.settings`, `team.manage`, `accounts.connect`, `workspace.create`, `workspace.selfApproval`. creator → post.create; approver → + approve, schedule; admin → + brand.settings, team.manage; Owner → everything. The web mirrors `can()` to hide controls; the API is the authority.
 - **Last admin:** removing or demoting the last admin → 409 "A brand needs at least one admin". Member mutations take a `FOR UPDATE` lock on the workspace row first (prevents deadlock/races).
+- **Publishing never double-posts:** only `approved` posts of live brands are claimed, under a row
+  lock. If the outcome of a send is unknown it is marked failed and never resent automatically. A
+  platform that has the post is never sent to again. Retries: 1, 5 and 15 minutes.
+- **Approval:** approving sends back the `updatedAt` the approver saw (409 `post_changed` if
+  stale). Any change to content or media of an approved post clears the approval.
+- **Limits** (hashtags, lengths, retries) live in `packages/shared/src/limits.ts`.
 - **Audit:** every Admin/Owner mutation calls `recordAudit(tx, …)` inside the same transaction; if the audit insert fails the mutation rolls back. `audit_log` is append-only via a trigger.
 - **Sessions:** random token in an HttpOnly, SameSite=Lax (Secure in production) `sid` cookie that lives 400 days; the DB stores only its sha256 hash. The server-side `expires_at` (30 days, slid at most hourly on use) is the **only** authority. Logout deletes the row and clears the cookie.
 - **Login limits:** 10 per 15 min per IP+email and 50 per 15 min per IP. Invite routes 20 per 15 min per IP. Account check 10 per hour per workspace. `TRUST_PROXY_HOPS` = 0 in dev, **1** in prod (Caddy is the one hop).
@@ -137,7 +148,7 @@ All packages are scoped `@cap/*`. Node ≥ 22, ESM only, TypeScript strict (root
 - **Check connection never publishes:** Facebook posts `published=false` and deletes it (a failed delete still counts as ok); Instagram creates a media container from a presigned MinIO image and never publishes; WhatsApp reads the number. Result is HTTP 200 `[{platform, ok, message}]` even for a dead token; ok message is "Ready to post".
 - **Storage:** MinIO, path-style. Presigned GETs are signed against `S3_PUBLIC_ENDPOINT`, which in prod is the dedicated host `https://media.<APP_DOMAIN>` (a `/media/` path prefix broke SigV4 signing — don't go back to it). The media host forwards only GET/HEAD; the MinIO console and admin API are not exposed.
 - **Web specifics:** `API_INTERNAL_URL` is baked in at `next build` (rewrites go into routes-manifest) — pass it as a build arg. Middleware only checks that the `sid` cookie exists; `/login`, `/invite/*`, `/_next`, `/api` and static files are public. The `next` param goes through the `safeNext` open-redirect guard (server and client). Server components call the API through `src/lib/server-api.ts` (server-only, forwards only `sid`, `cache: 'no-store'`, 401 → `/login`, network errors → plain `ApiError`). Error boundaries (`app/error.tsx`, `(app)/error.tsx`, `global-error.tsx`) show "We couldn't load this page" with Try again. Interactive controls stay disabled until hydration (`useHydrated`), and forms POST, so secrets never land in a URL.
-- **Migrations are append-only.** Never edit or renumber an existing migration (0000–0003 exist); add a new one with `pnpm db:generate` and check the snapshot `prevId` chain. Prod runs them with the one-shot `migrate` service; the API never migrates on boot.
+- **Migrations are append-only.** Never edit or renumber an existing migration (0000–0004 exist); add a new one with `pnpm db:generate` and check the snapshot `prevId` chain. Prod runs them with the one-shot `migrate` service; the API never migrates on boot.
 
 ## Commands
 

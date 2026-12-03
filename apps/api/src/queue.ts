@@ -1,4 +1,4 @@
-import type { EmailJob } from '@cap/shared';
+import { AI_QUEUE, type AiDraftJob, type EmailJob } from '@cap/shared';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { EmailQueue } from './deps.js';
@@ -21,6 +21,24 @@ export function createEmailQueue(redisUrl: string): EmailQueue & { close(): Prom
   return {
     async enqueue(job) {
       await queue.add(job.kind, job);
+    },
+    async close() {
+      await queue.close();
+      connection.disconnect();
+    },
+  };
+}
+
+/** Producer for the worker's `ai` queue. The draft job records its own failures. */
+export function createAiQueue(redisUrl: string) {
+  const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
+  const queue = new Queue<AiDraftJob>(AI_QUEUE, {
+    connection,
+    defaultJobOptions: { attempts: 1, removeOnComplete: 1000, removeOnFail: 5000 },
+  });
+  return {
+    async enqueue(postId: string) {
+      await queue.add('draft', { postId });
     },
     async close() {
       await queue.close();

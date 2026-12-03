@@ -10,7 +10,7 @@ FROM cgr.dev/chainguard/minio-client:latest@sha256:955cfc89a3fb595fa4424fbcbc667
 FROM postgres:16.16-alpine3.24@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
 RUN apk add --no-cache rclone supercronic tzdata
 COPY --from=mc /usr/bin/mc /usr/local/bin/mc
-COPY --chmod=0755 backup.sh /usr/local/bin/backup.sh
+COPY --chmod=0755 backup.sh bucket-init.sh /usr/local/bin/
 COPY --chmod=0644 backup.cron /etc/backup.cron
 RUN mkdir -p /backups /config/rclone && chown postgres:postgres /backups /config/rclone
 ENV TZ=Asia/Kolkata RCLONE_CONFIG=/config/rclone/rclone.conf

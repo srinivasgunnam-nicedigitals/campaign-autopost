@@ -7,5 +7,20 @@ export function createDb(url: string) {
 }
 export type Db = ReturnType<typeof createDb>;
 
-export { and, asc, DrizzleQueryError, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+export {
+  and,
+  asc,
+  DrizzleQueryError,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 export { schema };
