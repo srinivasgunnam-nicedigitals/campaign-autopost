@@ -1,10 +1,12 @@
-import { LIMITS, RISKY_CLAIMS } from './limits.js';
+import { ENGAGEMENT_BAIT, GENERIC_HASHTAGS, LIMITS, RISKY_CLAIMS } from './limits.js';
 import type { PostPlatform } from './schemas/posts.js';
 
 const tag = (raw: string) => {
   const word = raw.replace(/[^\p{L}\p{M}\p{N}_]/gu, '');
   return word ? `#${word}` : '';
 };
+
+const genericHashtags = new Set<string>(GENERIC_HASHTAGS);
 
 /** Cleans tags and caps them at Instagram's limit, brand then campaign tags first. */
 export function trimHashtags(
@@ -14,7 +16,8 @@ export function trimHashtags(
 ): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const t of [...brandTags, ...campaignTags, ...tags].map(tag)) {
+  const suggested = tags.map(tag).filter((t) => !genericHashtags.has(t.slice(1).toLowerCase()));
+  for (const t of [...brandTags.map(tag), ...campaignTags.map(tag), ...suggested]) {
     if (!t || seen.has(t.toLowerCase())) continue;
     seen.add(t.toLowerCase());
     out.push(t);
@@ -32,6 +35,7 @@ export interface GuardrailRules {
   campaignHashtags: string[];
   bannedWords: string[];
   offer: string;
+  recentHooks?: string[];
 }
 
 const escapeWord = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -42,29 +46,41 @@ const mentions = (text: string, word: string) =>
 const percents = (text: string) => new Set(text.match(/\d+(?:\.\d+)?\s?%/g)?.map(compact) ?? []);
 const compact = (s: string) => s.replace(/\s/g, '');
 
+const normalizeHook = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
 /**
  * Checks run on every draft. `issues` are sentences for the reviewer; `fixable` are the ones
- * worth one automatic AI retry (the model can simply write it shorter).
+ * worth one automatic AI retry.
  */
 export function applyGuardrails(draft: CaptionDraft, rules: GuardrailRules) {
   const hashtags = trimHashtags(draft.hashtags, rules.brandHashtags, rules.campaignHashtags);
   const issues: string[] = [];
   const fixable: string[] = [];
-  const tooLong = (message: string) => {
+  const retry = (message: string) => {
     issues.push(message);
     fixable.push(message);
   };
 
   const hook = draft.instagramCaption.split('\n')[0] ?? '';
   if (hook.length > LIMITS.hook) {
-    tooLong(`The first line is longer than ${LIMITS.hook} characters, so Instagram will cut it.`);
+    retry(`The first line is longer than ${LIMITS.hook} characters, so Instagram will cut it.`);
+  }
+  const normalizedHook = normalizeHook(hook);
+  if (
+    normalizedHook &&
+    rules.recentHooks?.some((recent) => normalizeHook(recent) === normalizedHook)
+  ) {
+    retry('The first line is the same as a recent post. Try a new opening.');
   }
   const withTags = draft.instagramCaption.length + hashtags.join(' ').length + 2;
   if (withTags > LIMITS.instagramCaption) {
-    tooLong(`The Instagram caption is longer than ${LIMITS.instagramCaption} characters.`);
+    retry(`The Instagram caption is longer than ${LIMITS.instagramCaption} characters.`);
   }
 
   const all = `${draft.instagramCaption}\n${draft.facebookCaption}\n${hashtags.join(' ')}`;
+  const bait = ENGAGEMENT_BAIT.find((phrase) => mentions(all, phrase));
+  if (bait)
+    retry(`The caption asks readers to "${bait}". Try a call to action that fits the post.`);
   for (const word of rules.bannedWords) {
     if (mentions(all, word)) issues.push(`The caption uses "${word}", which this brand avoids.`);
   }

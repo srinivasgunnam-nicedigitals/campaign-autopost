@@ -52,3 +52,41 @@ export const RISKY_CLAIMS = [
   'number one',
   '#1',
 ] as const;
+
+export const DRAFTS = { recentCaptions: 10, recentCaptionChars: 300 } as const;
+
+export const GENERIC_HASHTAGS = [
+  'love',
+  'instagood',
+  'photooftheday',
+  'instadaily',
+  'follow',
+  'followme',
+  'followforfollow',
+  'like4like',
+  'likeforlikes',
+  'viral',
+  'trending',
+  'explore',
+  'explorepage',
+  'fyp',
+  'foryou',
+  'reels',
+  'reelsinstagram',
+  'instagram',
+  'picoftheday',
+  'happy',
+] as const;
+
+export const ENGAGEMENT_BAIT = [
+  'tag a friend',
+  'tag your friends',
+  'like and share',
+  'like & share',
+  'share this post',
+  'comment yes',
+  'comment below if',
+  'double tap',
+  'follow for more',
+  'link in bio to win',
+] as const;
