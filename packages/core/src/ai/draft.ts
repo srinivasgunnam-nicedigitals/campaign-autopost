@@ -90,6 +90,7 @@ async function context(deps: DraftDeps, post: typeof schema.posts.$inferSelect) 
     bannedWords: profile?.bannedWords ?? [],
     brandHashtags: profile?.brandHashtags ?? [],
     bestPosts: profile?.bestPosts ?? [],
+    recentPosts: [],
     campaign: campaign ?? null,
     note: post.note,
     isVideo: rows.some((r) => r.kind === 'video'),
