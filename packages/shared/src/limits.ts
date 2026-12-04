@@ -7,7 +7,8 @@ export const LIMITS = {
   altText: 1000,
   carouselImages: 10,
   imageBytes: 15 * 1024 * 1024,
-  videoBytes: 100 * 1024 * 1024,
+  /** Below Cloudflare's 100 MB request limit (production is behind its proxy), with room for the form's own bytes. */
+  videoBytes: 95 * 1024 * 1024,
   /** Instagram feed images: width / height must be within this range. */
   instagramMinRatio: 0.8,
   instagramMaxRatio: 1.91,

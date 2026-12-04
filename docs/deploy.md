@@ -1,89 +1,102 @@
 # Deploying Campaign Autopost
 
-This guide takes a fresh VPS to a running dashboard on its own subdomain, with HTTPS and a
-nightly backup copied off the server. Follow it top to bottom the first time. Every command is
-run on the VPS, in the repo folder, unless it says otherwise.
+Production is `https://scheduler.aivastra.com`, on a VPS managed by CloudPanel that also hosts
+other sites (not the main aivastra app). CloudPanel's Nginx serves HTTPS and proxies to the app,
+which runs in Docker Compose. Every push to `main` on GitHub is checked, built and deployed by
+`.github/workflows/deploy.yml`. Nobody needs to log in to the server for a release.
 
-What runs where (all in Docker Compose, `infra/docker-compose.prod.yml`):
+Follow steps 1–5 once, top to bottom. After that, releasing is `git push`.
+
+What runs where (`infra/docker-compose.prod.yml`, in the deploy folder on the VPS):
 
 | Service | What it does | Reachable from the internet? |
 |---|---|---|
-| `caddy` | HTTPS for `APP_DOMAIN` and `media.APP_DOMAIN`, certificates renewed automatically | Yes, ports 80 and 443 only |
-| `web` | the dashboard (Next.js) | Only through Caddy |
-| `api` | the backend (Fastify), `/api/*` | Only through Caddy |
+| `web` | the dashboard (Next.js), `127.0.0.1:3400` | Through Nginx: everything not below |
+| `api` | the backend (Fastify), `127.0.0.1:4400` | Through Nginx: `/api/*` |
+| `minio` | file storage, `127.0.0.1:9200` | Through Nginx: `/cap-media/*`, reads only (Instagram fetches media here) |
 | `worker` | publishes due posts, writes AI drafts, sends email | No |
-| `postgres`, `redis`, `minio` | database, queue, file storage | No |
+| `postgres`, `redis` | database and queue | No (they publish no port at all) |
 | `backup` | nightly backup at 02:30 IST | No |
 | `migrate`, `bucket-init` | one-shot jobs (database migrations; creating the storage bucket and the app's storage user) | No |
 
+How a release goes out (`infra/deploy.sh`, run by GitHub over SSH):
+
+1. GitHub runs lint, type checks, unit and integration tests. Anything failing stops here.
+2. GitHub builds the `web`, `api`, `worker` and `backup` images and pushes them to its container
+   registry (private), tagged with the commit SHA.
+3. GitHub copies the compose file and `deploy.sh` into the deploy folder and runs
+   `./deploy.sh <sha>`: pull, start the data services, run migrations, start the app, then wait
+   until `api`, `web` and `worker` are healthy.
+4. If they are not healthy within 5 minutes, the previous release is started again and the
+   GitHub run fails. Migrations are never undone: they only add, so an older release still runs.
+
 ## 1. The server
 
-- **Location:** an India-region data centre (for example Mumbai, Bengaluru or Hyderabad on your
-  provider). Brands' data stays in India, and it keeps latency low for the team.
-- **Size:** 2 vCPU, 4 GB RAM, 40 GB disk is enough for Phase 1. Building the images needs about
-  3 GB of free memory, so add swap on anything smaller.
-- **OS:** Ubuntu 24.04 LTS (any recent Linux with Docker works).
-- **This server runs this product only.** Do not reuse a server that hosts anything else.
+- **Docker** with the Compose plugin, v2.20 or newer: `docker compose version`.
+- **Memory:** the app needs about 1.5 GB while running. The server never builds images, so
+  deploys don't add load beyond the restart.
+- **Ports:** nothing here listens on 80 or 443 (CloudPanel's Nginx does). The app publishes only
+  `127.0.0.1:3400`, `127.0.0.1:4400` and `127.0.0.1:9200`. If another site already uses one of
+  them, pick another, set `WEB_PORT`/`API_PORT`/`MINIO_PORT` in `.env.production` and change the
+  vhost to match. Check with `sudo ss -ltnp | grep -E ':(3400|4400|9200) '` (no output means free).
+- **Firewall:** CloudPanel's firewall should allow only 22, 80 and 443 from outside. Docker's
+  published ports bypass `ufw`, which is why every port above binds to `127.0.0.1`.
 
-### Install Docker
+### The deploy user and folder
 
-Follow Docker's official guide for Ubuntu (docs.docker.com/engine/install/ubuntu), which installs
-Docker Engine and the Compose plugin. Then check both:
+GitHub logs in as a user of its own that can only run Docker and write to the deploy folder.
+Membership of the `docker` group is effectively root on that server, so the key for this user is
+used by GitHub only and kept nowhere else.
 
 ```bash
-docker --version
-docker compose version     # must be v2.20 or newer
+sudo adduser --disabled-password --gecos "" deploy
+sudo usermod -aG docker deploy
+sudo install -d -o deploy -g deploy -m 750 /home/deploy/scheduler
 ```
 
-### Firewall: only 22, 80 and 443
+The deploy folder is `/home/deploy/scheduler` below; any folder owned by `deploy` works.
+
+On **your laptop**, make a key pair just for GitHub, and put the public half on the server:
 
 ```bash
-sudo ufw default deny incoming
-sudo ufw default allow outgoing
-sudo ufw allow 22/tcp
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-sudo ufw allow 443/udp      # HTTP/3; optional but harmless
-sudo ufw enable
-sudo ufw status
+ssh-keygen -t ed25519 -N "" -C "github-deploy scheduler" -f scheduler_deploy
+# copy the one line in scheduler_deploy.pub, then on the server:
+sudo -u deploy mkdir -p /home/deploy/.ssh
+sudo -u deploy sh -c 'cat >> /home/deploy/.ssh/authorized_keys'   # paste the line, then Ctrl-D
+sudo chmod 700 /home/deploy/.ssh && sudo chmod 600 /home/deploy/.ssh/authorized_keys
 ```
 
-If your provider also has a cloud firewall, allow the same ports there. Docker's published ports
-bypass `ufw`, which is why the compose file publishes nothing except Caddy's 80 and 443.
+The private half (`scheduler_deploy`) goes into GitHub in step 4, then delete it from your
+laptop.
 
-## 2. DNS
+### Let the server pull the images
 
-Pick the subdomain, for example `campaigns.yourcompany.com`, and create **two A records** at your
-DNS provider, both pointing at the VPS's public IPv4 address:
-
-| Type | Name | Value |
-|---|---|---|
-| A | `campaigns` | VPS IP |
-| A | `media.campaigns` | VPS IP |
-
-`media.<subdomain>` serves the temporary image links that Instagram downloads from. If you use
-Cloudflare, set both records to **DNS only** (grey cloud), so Caddy can get its certificates.
-
-Wait until both resolve before the first start (Caddy asks Let's Encrypt for certificates as
-soon as it starts):
+The images are private on GitHub's registry (`ghcr.io`). On GitHub, create a **classic personal
+access token** with only the `read:packages` scope (Settings → Developer settings → Personal
+access tokens), from an account that can read this repository. Then, as `deploy`:
 
 ```bash
-dig +short campaigns.yourcompany.com
-dig +short media.campaigns.yourcompany.com
+sudo -iu deploy
+docker login ghcr.io -u <github-username>     # paste the token when asked; never on the command line
 ```
 
-## 3. Get the code and create `.env.production`
+Docker keeps the login in `/home/deploy/.docker/config.json`. If the token expires, deploys fail
+at "pulling"; log in again with a new one.
+
+## 2. `.env.production`
+
+As `deploy`, in the deploy folder:
 
 ```bash
-git clone <repo-url> campaign-autopost
-cd campaign-autopost
-cp .env.production.example .env.production
+cd /home/deploy/scheduler
+# copy .env.production.example from the repo into this folder as .env.production, then:
 chmod 600 .env.production
 ```
 
-Generate each secret and paste it into `.env.production`, replacing the placeholder. Never
-commit this file (it is in `.gitignore`), never paste it into chat, and keep a copy in the team
-password manager: **losing `TOKEN_ENC_KEY` means the Owner has to reconnect Meta.**
+Generate each secret **on the server** and paste it into `.env.production`, replacing the
+placeholder. Never commit this file, never put it in GitHub, never paste it into chat, and keep a
+copy in the team password manager: **losing `TOKEN_ENC_KEY` means the Owner has to reconnect
+Meta.**
 
 | Setting | Generate with |
 |---|---|
@@ -96,64 +109,124 @@ password manager: **losing `TOKEN_ENC_KEY` means the Owner has to reconnect Meta
 
 `S3_ACCESS_KEY`/`S3_SECRET_KEY` are the storage administrator, used only by MinIO and the backup.
 The app signs with `S3_APP_*`, a user that can only read, write and delete media objects. To
-change the app's secret, edit it and run `dc up -d`. To change its user name, also remove the old
+change the app's secret, edit it and redeploy. To change its user name, also remove the old
 user, which stays valid until you do.
 
 Then set the rest:
 
-- `APP_DOMAIN`: the subdomain only, no `https://`, e.g. `campaigns.yourcompany.com`.
-- `TRUST_PROXY_HOPS`: leave at `1` (Caddy is the one proxy in front of the API).
+- `APP_DOMAIN`: `scheduler.aivastra.com` (no `https://`).
+- `TRUST_PROXY_HOPS`: leave at `1` (Nginx is the one proxy in front of the API).
+- `WEB_PORT`, `API_PORT`, `MINIO_PORT`: leave at 3400, 4400, 9200 unless step 1 found one taken.
+- `S3_BUCKET`: leave at `cap-media`. It is also the path Nginx sends to storage.
 - `SMTP_URL`, `MAIL_FROM`: your email provider's SMTP details. Invites are sent through it.
 - `META_GRAPH_VERSION`, `META_BUSINESS_ID`: as used during setup (Task 0).
-- `BACKUP_REMOTE`: set in step 6. Leave the placeholder for now.
+- `BACKUP_REMOTE`: set in step 6. Until then leave the placeholder; it must not be empty.
 - `BACKUP_PING_URL` (optional, recommended): the address a "dead man's switch" monitor gives you.
   It is called after each good backup, so the monitor alerts you when a night is missed.
 - `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`: see "Turning on AI drafts" below. Empty means off.
 
 The placeholder for `TOKEN_ENC_KEY` is deliberately invalid: if it is left unchanged, the API
-refuses to start and its log names the setting.
+refuses to start and its log names the setting, so the first deploy fails and rolls back.
 
-To save typing, define this alias in each shell session on the VPS. Every command below uses it:
-
-```bash
-alias dc='docker compose -f infra/docker-compose.prod.yml --env-file .env.production'
-```
-
-Check the settings are complete (prints `OK`, or names the missing setting):
+Every command below, run by hand on the server, uses this alias (as `deploy`, in the deploy
+folder). It always talks to the release that is live now:
 
 ```bash
-dc config --quiet && echo OK
+alias dc='IMAGE_TAG=$(cat .deployed-tag) docker compose -f docker-compose.prod.yml --env-file .env.production'
 ```
 
-## 4. First deploy
+## 3. CloudPanel: the site, HTTPS and the vhost
+
+1. **DNS:** an A record for `scheduler.aivastra.com` pointing at the VPS, **proxied through
+   Cloudflare** (orange cloud), which keeps this shared server's address hidden. No `media.`
+   record is needed: media is served under the same domain. In Cloudflare, for this host:
+   - **SSL/TLS mode "Full (strict)"** once the Let's Encrypt certificate (item 3) is in;
+     "Full" until then. Never "Flexible": the app would then be reached over plain HTTP.
+   - **A Cache Rule** "URI path starts with `/cap-media/`" → **Bypass cache**, so a signed media
+     link is never served from Cloudflare's cache after it has expired.
+   - **Bot protection must let Meta through**: Instagram downloads each photo and video from
+     `/cap-media/`. If "Bot Fight Mode" or a WAF rule blocks it, the Instagram check fails at the
+     gate (step 9). Verified bots, Facebook's included, are allowed by default.
+   - Cloudflare refuses uploads over 100 MB, which is why videos are capped at 95 MB in the app.
+   - GitHub deploys over SSH to the server's **IP address**, not this name: Cloudflare does not
+     carry SSH.
+2. **Site:** the Node.js site for `scheduler.aivastra.com` with app port **3400**. Do not start a
+   Node app or PM2 process for it in CloudPanel: Docker's `web` container is what listens on 3400.
+3. **HTTPS:** SSL/TLS → New Let's Encrypt certificate for `scheduler.aivastra.com`.
+4. **Vhost:** Sites → the site → Vhost. Keep CloudPanel's `listen`, `server_name`, certificate
+   and `/.well-known/acme-challenge` lines, and replace the rest of the port-443 `server { }`
+   block with the contents of `infra/nginx/scheduler.aivastra.com.conf` from the repo. Remove
+   CloudPanel's own `location /` proxy, any static-file `location ~* \.(css|js|...)` block (it
+   would catch `/_next/` files and media links), and `include /etc/nginx/global_settings` (it
+   adds a Referrer-Policy that would override the app's; copy in anything else from it worth
+   keeping). Save; CloudPanel checks the config before reloading Nginx and refuses a broken one.
+
+What the vhost does:
+- takes the visitor's address from Cloudflare's `CF-Connecting-IP`, only on requests from
+  Cloudflare's own ranges (otherwise every visitor shares one login rate limit);
+- `/api/*` → the API (uploads up to 110 MB at Nginx; videos are capped at 95 MB in the app);
+- `/cap-media/*` → storage, GET and HEAD only, with the path and `Host` passed through unchanged
+  (the temporary links are signed over both, so any rewrite breaks them);
+- everything else → the web app;
+- **no access log**: invite links carry one-time tokens in the URL. Keep it that way.
+
+## 4. GitHub: the `production` environment
+
+Repository → Settings → Environments → New environment `production`. Optionally add yourself as
+a required reviewer, so each deploy waits for one click.
+
+**Environment secrets:**
+
+| Secret | Value |
+|---|---|
+| `DEPLOY_SSH_KEY` | the whole private key file `scheduler_deploy` from step 1 |
+| `DEPLOY_KNOWN_HOSTS` | the server's host key line: on your laptop run `ssh-keyscan -t ed25519 <server-ip-or-host>`, check the fingerprint against the server's (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server), then paste the line |
+
+**Environment variables:**
+
+| Variable | Value |
+|---|---|
+| `DEPLOY_HOST` | the server's IP address (not `scheduler.aivastra.com`, which is Cloudflare's) |
+| `DEPLOY_USER` | `deploy` |
+| `DEPLOY_PATH` | `/home/deploy/scheduler` |
+| `DEPLOY_PORT` | only if SSH is not on 22 |
+
+Nothing else goes to GitHub. The images are pushed with the workflow's own token.
+
+## 5. First deploy and the Owner
+
+Push to `main`, or run the workflow by hand: Actions → Deploy → Run workflow (leave `tag`
+empty). The run shows three jobs: `check`, `build` (four images), `deploy`. The `deploy` log
+ends with `deployed <sha>`.
+
+Then check from your laptop:
 
 ```bash
-dc --profile tools build             # builds every image (5-10 minutes the first time)
-dc up -d postgres                    # start the database
-dc run --rm migrate                  # create the tables; prints "migrations applied"
-dc up -d                             # start everything
-dc ps                                # all services "Up"; api, web, minio, postgres, redis "healthy"
+curl https://scheduler.aivastra.com/api/health      # {"ok":true}
 ```
 
-`bucket-init` shows as exited (0): it creates the storage bucket and the app's storage user, then
-stops. It fails, and nothing else starts, if a password still has its `change-me` placeholder. The API never
-migrates on its own; run `migrate` whenever a release says it has a migration (see step 8).
+and open `https://scheduler.aivastra.com/login`: the login page loads with a valid certificate.
 
-Check from your laptop:
+If the deploy fails, its log prints the last lines of each service. On the server:
+`dc ps` and `dc logs --tail 100 api` (or `web`, `worker`, `bucket-init`). `bucket-init` fails,
+and nothing else starts, if a password still has its `change-me` placeholder.
+
+### Create the Owner
+
+On the server:
 
 ```bash
-curl https://campaigns.yourcompany.com/api/health      # {"ok":true}
+dc exec -T api ./node_modules/.bin/tsx src/cli/create-owner.ts --email you@yourcompany.com
 ```
 
-and open `https://campaigns.yourcompany.com/login` in a browser: the login page loads with a
-valid certificate.
-
-If something is not healthy, read its log: `dc logs --tail 100 caddy` (or `api`, `web`, ...).
-Caddy keeps no access log on purpose: invite links carry one-time tokens in the URL.
+It prints one line, the Owner's invite link. Open it and set a password. No email is sent for
+this one, so hand the link over directly; running it again for the same address replaces the
+earlier link. (On a development machine the same command is `pnpm -s owner:create --email ...`.)
 
 ### Turning on AI drafts
 
-Put these in `.env.production`, then run `dc up -d`. This can be done at any time.
+Put these in `.env.production`, then redeploy (Actions → Deploy → Run workflow with the live
+SHA as `tag`, or on the server `./deploy.sh $(cat .deployed-tag)`). This can be done at any time.
 
 | Setting | Value |
 |---|---|
@@ -163,16 +236,6 @@ Put these in `.env.production`, then run `dc up -d`. This can be done at any tim
 
 Then make one post with a photo and check that a draft appears. If `api` or `worker` will not
 start after the change, its log names the setting that is wrong.
-
-## 5. Create the Owner
-
-```bash
-dc exec -T api ./node_modules/.bin/tsx src/cli/create-owner.ts --email you@yourcompany.com
-```
-
-It prints one line, the Owner's invite link. Open it and set a password. No email is sent for
-this one, so hand the link over directly; running it again for the same address replaces the
-earlier link. (On a development machine the same command is `pnpm -s owner:create --email ...`.)
 
 ## 6. Off-VPS backups
 
@@ -256,11 +319,11 @@ The restore prints nothing on success, then the counts table appears. Any error 
 Only when the live data is lost or damaged. Everything written since the backup is lost.
 
 ```bash
-dc stop caddy web api worker                       # nobody can use the app meanwhile
+dc stop web api worker                             # nobody can use the app meanwhile
 dc run --rm -e FOLDER backup sh -c 'dropdb --force cap && createdb cap && pg_restore --no-owner --exit-on-error -d cap "/backups/restore/$FOLDER/cap.dump"'
 dc run --rm -e FOLDER backup sh -c 'mc --config-dir /tmp/mc --quiet alias set src "$S3_ENDPOINT" "$S3_ACCESS_KEY" "$S3_SECRET_KEY" >/dev/null && mc --config-dir /tmp/mc --quiet mirror --overwrite "/backups/restore/$FOLDER/$S3_BUCKET" "src/$S3_BUCKET"'
 dc run --rm migrate                                # brings an older backup up to this release
-dc up -d
+dc up -d --no-build
 ```
 
 The restored database must be used with the same `TOKEN_ENC_KEY` it was backed up under, or
@@ -275,27 +338,28 @@ When finished, remove the downloaded copy:
 dc run --rm -e FOLDER backup sh -c 'rm -rf "/backups/restore/$FOLDER"'
 ```
 
-## 8. Updating to a new version
+## 8. Releases, redeploys and rollback
 
-```bash
-git pull
-dc --profile tools build
-dc run --rm migrate          # safe to run every time; does nothing if there is nothing new
-dc up -d                     # recreates only the services whose image changed
-dc ps
-docker image prune -f        # removes old image layers
-```
+- **Release:** merge or push to `main`. If `check` fails, nothing is built or deployed.
+- **Redeploy the same release** (for example after changing `.env.production`): Actions → Deploy
+  → Run workflow with the live commit's full SHA as `tag`; or on the server
+  `./deploy.sh "$(cat .deployed-tag)"`.
+- **Roll back:** the same, with an earlier commit's full SHA (any commit that went through
+  `build`; its images stay in the registry). The run uses that commit's compose file and script.
+  Migrations are not undone. A release whose notes say its migration must not run under older
+  code needs the database restored from the backup taken before it (step 7) instead.
+- **What is live:** `cat .deployed-tag` on the server; `.deployed-history` lists earlier releases.
+  The server keeps the images of the last three; older ones are removed after each deploy.
 
-If an update goes wrong, `git checkout <previous-commit>` and run the same commands. A release
-that ran a migration may need its database restored from the backup taken before it (step 7);
-its notes will say so.
+Two deploys never run at once: GitHub queues them (`concurrency: production`), and `deploy.sh`
+refuses to start while another holds `.deploy.lock`.
 
 ### Base images
 
 Every third-party image is pinned to a version and a digest (`sha256:...`), so a build never
 changes underneath you. To take security updates, move the pins deliberately, roughly monthly:
 
-- Node, Postgres, Redis, Caddy: change the tag and digest in the Dockerfiles and the compose
+- Node, Postgres, Redis: change the tag and digest in the Dockerfiles and the compose
   file (`docker pull <image>:<tag>` prints the new digest). Stay on Postgres **16**: the backups
   and `pg_dump` in the backup image must match it.
 - MinIO and its client come from Chainguard (`cgr.dev/chainguard/minio`,
@@ -304,7 +368,7 @@ changes underneath you. To take security updates, move the pins deliberately, ro
   `docker inspect --format '{{index .RepoDigests 0}}' cgr.dev/chainguard/minio:latest` into the
   compose file (same for `minio-client` in `infra/backup.Dockerfile`).
 
-Then build, `dc up -d`, and check the health URL and a media link (step 9).
+Then push to `main` (the deploy waits for health) and check a media link (step 9).
 
 ## 9. Phase 1 gate (on the real VPS)
 
@@ -313,15 +377,14 @@ Phase 1 is done when all of these hold. Record the result, with the date, in `do
 1. **Owner and one Admin can log in.** The Owner logs in (step 5), creates the launch brand's
    workspace under Owner tools, invites one person as Admin of it from People, and that
    person accepts the email invite and logs in. (The invite arriving by email also proves SMTP.)
-2. **The launch brand's three Meta accounts are assigned.** Owner tools: connect the Meta
-   system-user token. Brand Settings: assign its Facebook Page, Instagram account and WhatsApp
-   number.
-3. **Check connection says "Ready to post" for Facebook, Instagram and WhatsApp**, with nothing
+2. **The launch brand's Meta accounts are assigned.** Owner tools: connect the Meta system-user
+   token, then assign the brand its Facebook Page and Instagram account (WhatsApp is on hold).
+3. **Check connection says "Ready to post" for Facebook and Instagram**, with nothing
    published: afterwards the Page and the Instagram feed show no new post. Instagram passing
-   proves Meta could download a media link from `media.<subdomain>`; if only Instagram fails,
-   check that host first:
+   proves Meta could download a media link from `https://scheduler.aivastra.com/cap-media/...`;
+   if only Instagram fails, check that route first:
    ```bash
-   curl -I https://media.campaigns.yourcompany.com/      # any HTTP status means it is reachable
+   curl -I https://scheduler.aivastra.com/cap-media/x   # 403 from MinIO (no signature) means the route works; 404 from the app means the vhost is missing it
    ```
 4. **A nightly backup has landed off the VPS once.** The morning after the first night, check
    the log and list the remote (step 6, "Check last night's run"), then run the scratch restore

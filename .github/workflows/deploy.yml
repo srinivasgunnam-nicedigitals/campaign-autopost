@@ -1,0 +1,165 @@
+# Checks, builds and deploys main to production (scheduler.aivastra.com).
+#
+# push to main:  check → build the four images (tagged with the commit) → deploy over SSH
+# manual run:    with `tag` empty, the same as a push; with `tag` set to a commit SHA whose images
+#                are already in the registry, deploys that release only (redeploy or roll back)
+#
+# GitHub holds no production secret: only the SSH key and the server's host key (secrets) and the
+# host, user, port and folder (variables), all in the `production` environment. Settings live in
+# .env.production on the server. docs/deploy.md, step 4, lists what to set up.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Full commit SHA of a release already built (leave empty to build and deploy main)
+        required: false
+        default: ""
+
+permissions: {}
+
+env:
+  REGISTRY: ghcr.io/srinivasgunnam-nicedigitals/campaign-autopost
+
+jobs:
+  check:
+    if: ${{ !inputs.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The example file carries the local dev stack's values, which is what the tests expect.
+      - run: cp .env.example .env
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Start the dev stack for the integration tests
+        run: |
+          docker compose -p cap-dev -f infra/docker-compose.dev.yml up -d --wait postgres redis minio mailpit
+          docker compose -p cap-dev -f infra/docker-compose.dev.yml run --rm minio-init
+      - run: pnpm test:integration
+
+  build:
+    needs: check
+    if: ${{ !inputs.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: web
+            context: .
+            file: apps/web/Dockerfile
+            # Baked into the /api rewrite at build time (see apps/web/Dockerfile).
+            build-args: API_INTERNAL_URL=http://api:4000
+          - image: api
+            context: .
+            file: apps/api/Dockerfile
+            build-args: ""
+          - image: worker
+            context: .
+            file: apps/worker/Dockerfile
+            build-args: ""
+          - image: backup
+            context: infra
+            file: infra/backup.Dockerfile
+            build-args: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          build-args: ${{ matrix.build-args }}
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ matrix.image }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ matrix.image }}:main
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  deploy:
+    needs: build
+    # A push deploys after a good build; a manual run with a tag skips check and build.
+    if: ${{ always() && (needs.build.result == 'success' || (inputs.tag && needs.build.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    # One deploy at a time; a newer push waits for the one in progress instead of cancelling it.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag || github.sha }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+    steps:
+      - name: Check the release tag
+        run: |
+          if [[ ! "$TAG" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "tag must be a full 40-character commit SHA" >&2
+            exit 1
+          fi
+          for v in DEPLOY_HOST DEPLOY_USER DEPLOY_PATH; do
+            if [[ -z "${!v}" ]]; then
+              echo "set the $v variable in the production environment" >&2
+              exit 1
+            fi
+          done
+      # The compose file and script of the release being deployed, so a rollback runs with the
+      # files its images were built for.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+          sparse-checkout: infra
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+      - name: Copy the compose file and deploy script
+        run: |
+          scp -i ~/.ssh/deploy_key -P "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            infra/docker-compose.prod.yml infra/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/"
+      - name: Deploy
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" "cd '$DEPLOY_PATH' && chmod 755 deploy.sh && ./deploy.sh '$TAG'"
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
