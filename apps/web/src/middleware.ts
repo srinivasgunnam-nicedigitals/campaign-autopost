@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { LAST_BRAND_COOKIE } from './lib/last-brand';
 
 // Mirrors the API's cookie name. Only its presence is checked here: the API decides whether the
 // session is real, and a page that gets a 401 from it sends the person to /login.
@@ -11,7 +12,26 @@ export function isPublicPath(pathname: string): boolean {
 
 export function middleware(req: NextRequest): NextResponse {
   const { pathname, search } = req.nextUrl;
-  if (isPublicPath(pathname) || req.cookies.has(SESSION_COOKIE)) return NextResponse.next();
+  if (isPublicPath(pathname)) return NextResponse.next();
+  if (req.cookies.has(SESSION_COOKIE)) {
+    const response = NextResponse.next();
+    const slug = /^\/w\/([^/]+)/.exec(pathname)?.[1];
+    // A prefetch is not a visit and must not replace the brand the person opened.
+    if (
+      slug &&
+      !req.headers.has('next-router-prefetch') &&
+      req.headers.get('purpose') !== 'prefetch'
+    ) {
+      response.cookies.set(LAST_BRAND_COOKIE, slug, {
+        path: '/',
+        sameSite: 'lax',
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 30 * 24 * 60 * 60,
+      });
+    }
+    return response;
+  }
   const login = req.nextUrl.clone();
   login.pathname = '/login';
   login.search = '';

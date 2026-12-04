@@ -7,7 +7,7 @@ type Brand = Pick<WorkspaceSummary, 'name' | 'slug'>;
 
 /**
  * The signed-in shell: the menu beside (or, on a phone, above) the page. Brand pages pass their
- * brand; the Owner tools page passes null, since it sits above every brand.
+ * brand; Owner pages use the last brand for navigation if one exists.
  */
 export async function AppShell({
   current,
