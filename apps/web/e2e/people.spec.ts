@@ -129,3 +129,29 @@ test('the Owner invites a new person to two brands, then cancels it', async ({ p
   await row.getByRole('button', { name: `Cancel the invite for ${email}` }).click();
   await expect(row).toHaveCount(0);
 });
+
+test('People keeps the last visited brand and can search its posts', async ({ page }) => {
+  const person = await seedUser(1, 1);
+  const owner = await seedOwner();
+  seeded.push(person, owner);
+  // Open B so that simply falling back to the first brand cannot satisfy the test.
+  const [brand] = person.other;
+  const [other] = person.member;
+  if (!brand || !other) throw new Error('seed returned too few brands');
+  await logIn(page, owner);
+  await page.goto(`/w/${brand.slug}/calendar`, { waitUntil: 'domcontentloaded' });
+  await page.goto('/owner/people', { waitUntil: 'domcontentloaded' });
+  const menu = page.getByRole('navigation', { name: 'Main' });
+  await expect(menu.getByRole('link', { name: 'Posts' })).toHaveAttribute(
+    'href',
+    `/w/${brand.slug}/posts`,
+  );
+  await expect(menu.getByRole('button', { name: 'Search or jump to' })).toBeEnabled();
+  await page.keyboard.press('Control+k');
+  await page.getByRole('textbox', { name: /words from a post/ }).fill('bread');
+  await expect(page.getByRole('button', { name: 'Search posts for “bread”' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await openSwitcher(page);
+  await page.getByRole('menuitemradio', { name: other.name }).click();
+  await expect(page).toHaveURL(new RegExp(`/w/${other.slug}/home$`));
+});

@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { switchSlugPath } from '@/lib/nav';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type Brand = Pick<WorkspaceSummary, 'name' | 'slug'>;
 
@@ -29,13 +30,13 @@ const BOX =
   'flex min-h-12 w-full items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-left text-sm font-semibold text-foreground';
 
 /**
- * The current brand, and (with more than one) a menu to move to the same screen in another.
- * With no current brand (the Owner tools page) it is a "Choose a brand" menu that opens the
- * chosen brand's Home.
+ * Switch to the same screen in another brand. On an Owner page, changing brand opens Home
+ * because the current page does not belong to a brand.
  */
 export function BrandSwitcher({ current, brands }: { current: Brand | null; brands: Brand[] }) {
   const router = useRouter();
   const pathname = usePathname();
+  const hydrated = useHydrated();
 
   const label = current ? (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -56,6 +57,7 @@ export function BrandSwitcher({ current, brands }: { current: Brand | null; bran
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        disabled={!hydrated}
         aria-label={current ? `Switch brand. Current brand: ${current.name}` : 'Choose a brand'}
         className={`${BOX} cursor-pointer outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
       >

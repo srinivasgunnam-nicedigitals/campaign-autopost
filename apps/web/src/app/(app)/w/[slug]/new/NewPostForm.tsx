@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { FormError } from '@/components/auth/FormError';
 import { Field } from '@/components/posts/Field';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
   Select,
@@ -28,10 +28,12 @@ export function NewPostForm({
   slug,
   campaigns,
   aiEnabled,
+  canManageCampaigns,
 }: {
   slug: string;
   campaigns: Campaign[];
   aiEnabled: boolean;
+  canManageCampaigns: boolean;
 }) {
   const router = useRouter();
   const hydrated = useHydrated();
@@ -131,6 +133,7 @@ export function NewPostForm({
               : 'Drop files here, or choose them from your computer'}
           </span>
           <span>One image, up to 10 for a carousel, or one video for a Reel</span>
+          <span className={buttonVariants({ variant: 'outline' })}>Choose files</span>
           <input
             type="file"
             multiple
@@ -161,7 +164,20 @@ export function NewPostForm({
         <h2 className="font-display text-lg font-semibold">What is this post about?</h2>
         <Field
           label="Campaign"
-          hint="The campaign holds the offer, audience, link and hashtags the AI uses. Add campaigns in Settings."
+          hint={
+            <>
+              The campaign holds the offer, audience, link and hashtags the AI uses.
+              {canManageCampaigns ? (
+                <>
+                  {' '}
+                  <Link href={`${workspacePath(slug, 'settings')}#campaigns`}>
+                    Add campaigns in Settings
+                  </Link>
+                  .
+                </>
+              ) : null}
+            </>
+          }
         >
           {(id) => (
             <Select value={campaignId} onValueChange={setCampaignId} disabled={!hydrated}>
@@ -198,14 +214,25 @@ export function NewPostForm({
             {POST_PLATFORMS.map((p) => (
               <label
                 key={p}
-                className="flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-4 text-sm font-semibold has-checked:border-primary has-checked:bg-info has-checked:text-info-foreground"
+                className="flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-4 text-sm font-semibold has-checked:border-primary has-checked:bg-info has-checked:text-info-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
               >
                 <input
                   type="checkbox"
+                  className="peer sr-only"
                   disabled={!hydrated}
                   checked={platforms.includes(p)}
                   onChange={() => toggle(p)}
                 />
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="invisible size-4 peer-checked:visible"
+                >
+                  <path d="m5 12 4 4L19 6" />
+                </svg>
                 {PLATFORM_LABEL[p]}
               </label>
             ))}

@@ -587,6 +587,16 @@ describe('the brand check', () => {
 describe('after a reconnect or a change on Meta', () => {
   const checkDelta = () => check('delta');
 
+  it('tells the Owner how to fix a key Meta stopped accepting', async () => {
+    script['GET me/accounts'] = gErr(190, 'auth', 401);
+    const res = await call('owner', 'GET', '/api/meta/assets');
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error).toEqual({
+      code: 'meta_error',
+      message: 'Meta no longer accepts our access key. Replace it under Connect Meta.',
+    });
+  });
+
   it('a reconnect with a new key fixes a revoked one: the check uses the new key', async () => {
     expect(
       (await call('owner', 'PUT', '/api/workspaces/delta/accounts', { externalIds: ['p2'] }))

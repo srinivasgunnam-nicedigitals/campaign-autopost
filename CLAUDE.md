@@ -57,7 +57,7 @@ Calendar (week by default, `?month=` for a month; drag to move), Inbox (page kep
 menu while WhatsApp is on hold), Settings (+ People and Owner tools, Owner only). Ctrl/⌘ K opens
 "Search or jump to". Plain words on screen ("Post time", not "cron"); one main button per screen;
 AI warnings as plain sentences; cancel or undo until a post goes live; works on laptop and phone
-(sidebar stacks above content below 820px); touch targets ≥ 44px. Colours are the tokens in
+(below 820px the menu folds into a top bar with the brand, search and a Menu button); touch targets ≥ 44px. Colours are the tokens in
 `apps/web/src/app/globals.css` (page `#0B0B0F`, surface `#13131A`, accent `#2563EB`, text
 `#EDEDF0`, muted `#A1A1AA`) — use the token classes, not hex values; text ≥ 4.5:1. Fonts Inter and
 Space Grotesk (headings), self-hosted via `next/font`. Never a raw `<select>` — use shadcn

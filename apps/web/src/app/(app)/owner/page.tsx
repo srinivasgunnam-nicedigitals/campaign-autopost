@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { PageHeader } from '@/components/PageHeader';
 import { ApiError } from '@/lib/api';
+import { LAST_BRAND_COOKIE, pickLastBrand } from '@/lib/last-brand';
 import { getMe, serverApi } from '@/lib/server-api';
 import type { ConnectionStatus, DiscoveredAsset } from '@/lib/settings';
 import { AssignAccounts } from './AssignAccounts';
@@ -11,8 +13,7 @@ import { NewBrand } from './NewBrand';
 
 export const metadata: Metadata = { title: 'Owner tools · Campaign Autopost' };
 
-// Above every brand, so it has no brand in its shell. Anyone but an Owner gets the 404 page (the
-// API refuses them every one of these calls anyway).
+// These tools apply to every brand. The last brand only supplies the shell navigation.
 export default async function OwnerPage() {
   const me = await getMe();
   if (!me.isOwner) notFound();
@@ -32,7 +33,9 @@ export default async function OwnerPage() {
   const brands = me.workspaces.map(({ name, slug }) => ({ name, slug }));
 
   return (
-    <AppShell current={null}>
+    <AppShell
+      current={pickLastBrand(me.workspaces, (await cookies()).get(LAST_BRAND_COOKIE)?.value)}
+    >
       <PageHeader title="Owner tools" subtitle="These apply to every brand." />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] items-start gap-5">
         <NewBrand />

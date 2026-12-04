@@ -31,9 +31,20 @@ const notConnected = (reply: FastifyReply) =>
 /** Discovery failed: a stored key we cannot read, or Meta said no. Never forwards Meta's text. */
 function discoveryFailed(reply: FastifyReply, err: unknown) {
   if (err instanceof TokenKeyError) {
-    return fail(reply, 409, 'reconnect_required', CHECK_MESSAGES.unreadableKey);
+    return fail(
+      reply,
+      409,
+      'reconnect_required',
+      "We can't read the stored access key. Replace it under Connect Meta.",
+    );
   }
-  if (err instanceof GraphError) return fail(reply, 502, 'meta_error', CHECK_MESSAGES[err.kind]);
+  if (err instanceof GraphError) {
+    const message =
+      err.kind === 'auth'
+        ? 'Meta no longer accepts our access key. Replace it under Connect Meta.'
+        : CHECK_MESSAGES[err.kind];
+    return fail(reply, 502, 'meta_error', message);
+  }
   throw err;
 }
 

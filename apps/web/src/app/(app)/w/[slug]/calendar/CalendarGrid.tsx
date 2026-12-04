@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { FormError } from '@/components/auth/FormError';
 import { PostChip } from '@/components/posts/PostChip';
+import { Button } from '@/components/ui/button';
 import { ApiError, api } from '@/lib/api';
 import { workspacePath } from '@/lib/nav';
 import { cn } from '@/lib/utils';
@@ -103,17 +104,24 @@ export function CalendarGrid({
   const slots = hourSlots(weekPosts.map(localOf));
   const previous = month ? `month=${otherMonth(month, -1)}` : `week=${addDays(week, -7)}`;
   const next = month ? `month=${otherMonth(month, 1)}` : `week=${addDays(week, 7)}`;
+  const currentMonth = today.slice(0, 7);
+  const showsToday = month ? month === currentMonth : days.includes(today);
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {error ? <FormError>{error}</FormError> : null}
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={`${base}?${previous}`} className={ARROW}>
-          Previous
-        </Link>
         <h2 className="font-display text-lg font-semibold">
           {month ? MONTH.format(utc(month)) : weekLabel(week)}
         </h2>
+        {showsToday ? null : (
+          <Button asChild variant="outline">
+            <Link href={month ? `${base}?month=${currentMonth}` : base}>Today</Link>
+          </Button>
+        )}
+        <Link href={`${base}?${previous}`} className={ARROW}>
+          Previous
+        </Link>
         <Link href={`${base}?${next}`} className={ARROW}>
           Next
         </Link>
@@ -149,15 +157,16 @@ export function CalendarGrid({
             <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-border">
               <span />
               {days.map((d) => (
-                <span
+                <time
                   key={d}
+                  dateTime={d}
                   className={cn(
                     'px-2 py-3 text-[13px] text-muted-foreground',
                     d === today && 'font-bold text-link shadow-[inset_0_-2px_0_var(--primary)]',
                   )}
                 >
                   {d === today ? `Today · ${dayLabel(d)}` : dayLabel(d)}
-                </span>
+                </time>
               ))}
             </div>
             {slots.map((slot) => (

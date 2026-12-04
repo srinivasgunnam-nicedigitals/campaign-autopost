@@ -15,10 +15,10 @@ import { useHydrated } from '@/lib/use-hydrated';
 const FIELDS = [
   ['name', 'Campaign name'],
   ['goal', 'Goal'],
-  ['offer', 'Offer (for example: 30% off)'],
+  ['offer', 'Offer', 'For example: 30% off'],
   ['audience', 'Who it is for'],
   ['cta', 'Call to action'],
-  ['link', 'Link (starts with https://)'],
+  ['link', 'Link', 'https://…', 'Starts with https://'],
   ['hashtags', 'Campaign hashtags'],
 ] as const;
 type Draft = Record<(typeof FIELDS)[number][0], string>;
@@ -82,14 +82,16 @@ export function CampaignsSection({ slug, campaigns }: { slug: string; campaigns:
     <SettingsCard
       title="Campaigns"
       action={
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!hydrated}
-          onClick={() => open(null, EMPTY)}
-        >
-          New campaign
-        </Button>
+        editing ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!hydrated}
+            onClick={() => open(null, EMPTY)}
+          >
+            New campaign
+          </Button>
+        )
       }
     >
       {campaigns.length === 0 && !editing ? (
@@ -116,11 +118,12 @@ export function CampaignsSection({ slug, campaigns }: { slug: string; campaigns:
       {editing ? (
         <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
           {error ? <FormError>{error}</FormError> : null}
-          {FIELDS.map(([key, label]) => (
-            <Field key={key} label={label}>
+          {FIELDS.map(([key, label, placeholder, hint]) => (
+            <Field key={key} label={label} hint={hint}>
               {(id) => (
                 <Input
                   id={id}
+                  placeholder={placeholder}
                   value={editing.draft[key]}
                   onChange={(e) =>
                     setEditing({ ...editing, draft: { ...editing.draft, [key]: e.target.value } })

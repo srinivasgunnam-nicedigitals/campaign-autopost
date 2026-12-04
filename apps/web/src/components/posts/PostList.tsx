@@ -23,14 +23,14 @@ export function PostList({
   footer,
 }: {
   slug: string;
-  title: string;
+  title?: string;
   posts: PostSummary[];
   empty: ReactNode;
   footer?: ReactNode;
 }) {
   return (
     <Card className="gap-2 px-6 py-5">
-      <h2 className="font-display text-lg font-semibold">{title}</h2>
+      {title ? <h2 className="font-display text-lg font-semibold">{title}</h2> : null}
       {posts.length === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : null}
       <ul className="flex flex-col divide-y divide-border">
         {posts.map((p) => {

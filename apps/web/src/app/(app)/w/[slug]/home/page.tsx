@@ -129,7 +129,7 @@ export default async function HomePage({ params }: { params: Promise<{ slug: str
                   d === today ? 'font-bold text-link' : 'text-muted-foreground',
                 )}
               >
-                {d === today ? 'Today' : dayLabel(d)}
+                {d === today ? `Today · ${dayLabel(d)}` : dayLabel(d)}
               </span>
               {on(d).map((p) => (
                 <PostChip key={p.id} slug={workspace.slug} post={p} />

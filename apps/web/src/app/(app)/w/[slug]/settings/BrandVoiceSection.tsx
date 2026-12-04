@@ -65,6 +65,7 @@ export function BrandVoiceSection({ slug, profile }: { slug: string; profile: Br
             <Textarea
               id={id}
               rows={3}
+              placeholder="For example: warm, simple, a little playful. Never pushy."
               disabled={!hydrated}
               value={voice}
               onChange={(e) => setVoice(e.target.value)}
@@ -77,6 +78,7 @@ export function BrandVoiceSection({ slug, profile }: { slug: string; profile: Br
               id={id}
               disabled={!hydrated}
               value={banned}
+              placeholder="For example: cheap, guaranteed"
               onChange={(e) => setBanned(e.target.value)}
             />
           )}
@@ -87,6 +89,7 @@ export function BrandVoiceSection({ slug, profile }: { slug: string; profile: Br
               id={id}
               disabled={!hydrated}
               value={tags}
+              placeholder="For example: #AiVastra #VirtualTryOn"
               onChange={(e) => setTags(e.target.value)}
             />
           )}
@@ -96,6 +99,7 @@ export function BrandVoiceSection({ slug, profile }: { slug: string; profile: Br
             <Textarea
               id={id}
               rows={5}
+              placeholder="Paste a caption, then a line with ---, then the next one"
               disabled={!hydrated}
               value={best}
               onChange={(e) => setBest(e.target.value)}

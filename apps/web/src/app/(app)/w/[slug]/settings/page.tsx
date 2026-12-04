@@ -39,7 +39,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
     accounts && {
       id: 'accounts',
       label: 'Connected accounts',
-      node: <AccountsSection slug={workspace.slug} accounts={accounts} />,
+      node: <AccountsSection slug={workspace.slug} accounts={accounts} isOwner={me.isOwner} />,
     },
     access.brandSettings && {
       id: 'brand',

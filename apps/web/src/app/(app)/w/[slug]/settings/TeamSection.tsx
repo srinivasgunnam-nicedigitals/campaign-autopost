@@ -70,7 +70,9 @@ export function TeamSection({
     >
       {error ? <FormError>{error}</FormError> : null}
       {members.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nobody has joined this brand yet.</p>
+        <p className="text-sm text-muted-foreground">
+          No one else has joined yet. The Owner can open every brand.
+        </p>
       ) : (
         <ul className="flex flex-col">
           {members.map((m) => (
@@ -97,11 +99,9 @@ export function TeamSection({
             onCheckedChange={(v) => void changeSelfApproval(v)}
             disabled={busy || !hydrated}
           />
-          <Label
-            htmlFor={switchId}
-            className="text-[13px] font-normal leading-snug text-muted-foreground"
-          >
+          <Label htmlFor={switchId} className="text-[13px] font-normal leading-snug">
             Let creators approve their own posts
+            <span className="text-muted-foreground">: {allowSelf ? 'On' : 'Off'}</span>
           </Label>
         </div>
       ) : null}
