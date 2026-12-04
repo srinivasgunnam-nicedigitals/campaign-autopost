@@ -26,6 +26,7 @@ test('every post in one place, with its results, linked from Home', async ({ pag
   await logIn(page, user);
   // Home: the numbers lead into Posts, and the recent post shows its results.
   await page.goto(`/w/${brand.slug}/home`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText(/^Today ·/)).toBeVisible();
   const glance = page.getByRole('list', { name: 'At a glance' });
   await expect(glance).toContainText('1,200');
   await expect(
@@ -43,6 +44,14 @@ test('every post in one place, with its results, linked from Home', async ({ pag
   await expect(page.getByText('A draft nobody has sent yet')).toHaveCount(0);
   await tabs.getByRole('link', { name: /All/ }).click();
   await expect(page.getByRole('heading', { name: 'All · 2 posts' })).toBeVisible();
+  const search = page.getByRole('button', { name: 'Search', exact: true });
+  const list = page.getByRole('link', { name: 'List', exact: true });
+  const searchY = await search.evaluate((el) => el.getBoundingClientRect().y);
+  const listY = await list.evaluate((el) => el.getBoundingClientRect().y);
+  expect(Math.abs(searchY - listY)).toBeLessThan(8);
+  await expect(
+    page.getByRole('region', { name: 'Did not go out' }).getByText('None'),
+  ).toBeVisible();
 
   // Search keeps working with no scripts involved: it is a plain form.
   await page.getByLabel('Search captions and campaigns').fill(caption.toUpperCase());

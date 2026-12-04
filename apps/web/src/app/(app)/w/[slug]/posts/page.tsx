@@ -90,63 +90,72 @@ export default async function PostsPage({
         })}
       </nav>
 
-      {/* A plain GET form: works before the page's scripts load, and keeps the tab. */}
-      <form method="get" action={base} aria-label="Search posts" className="flex flex-wrap gap-2">
-        {tab.key !== 'all' ? <input type="hidden" name="status" value={tab.key} /> : null}
-        {query.view === 'list' ? <input type="hidden" name="view" value="list" /> : null}
-        <label htmlFor="post-search" className="sr-only">
-          Search captions and campaigns
-        </label>
-        <Input
-          id="post-search"
-          name="q"
-          type="search"
-          defaultValue={search}
-          placeholder="Search captions and campaigns"
-          className="min-h-11 flex-[1_1_220px]"
-        />
-        <Button type="submit" variant="outline" className="min-h-11">
-          Search
-        </Button>
-        {search ? (
-          <Link
-            href={hrefFor(tab.key).replace(/[?&]q=[^&]*/, '')}
-            className="flex min-h-11 items-center text-sm"
-          >
-            Clear search
-          </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        {/* A plain GET form: works before the page's scripts load, and keeps the tab. */}
+        <form
+          method="get"
+          action={base}
+          aria-label="Search posts"
+          className="flex min-w-0 basis-full flex-wrap items-center gap-2 min-[640px]:flex-1"
+        >
+          {tab.key !== 'all' ? <input type="hidden" name="status" value={tab.key} /> : null}
+          {query.view === 'list' ? <input type="hidden" name="view" value="list" /> : null}
+          <label htmlFor="post-search" className="sr-only">
+            Search captions and campaigns
+          </label>
+          <Input
+            id="post-search"
+            name="q"
+            type="search"
+            defaultValue={search}
+            placeholder="Search captions and campaigns"
+            className="min-h-11 flex-[1_1_220px]"
+          />
+          <Button type="submit" variant="outline" className="min-h-11">
+            Search
+          </Button>
+          {search ? (
+            <Link
+              href={hrefFor(tab.key).replace(/[?&]q=[^&]*/, '')}
+              className="flex min-h-11 items-center text-sm"
+            >
+              Clear search
+            </Link>
+          ) : null}
+        </form>
+
+        {tab.key === 'all' ? (
+          <nav aria-label="View" className="flex w-fit gap-1 rounded-md bg-card p-1">
+            {(['Board', 'List'] as const).map((view) => {
+              const list = view === 'List';
+              const qs = new URLSearchParams({
+                ...(list ? { view: 'list' } : {}),
+                ...(search ? { q: search } : {}),
+              }).toString();
+              return (
+                <Link
+                  key={view}
+                  href={qs ? `${base}?${qs}` : base}
+                  aria-current={list === asList ? 'true' : undefined}
+                  className={cn(
+                    'flex min-h-11 items-center rounded-[9px] px-4 text-sm text-muted-foreground no-underline',
+                    list === asList && 'bg-muted font-semibold text-foreground',
+                  )}
+                >
+                  {view}
+                </Link>
+              );
+            })}
+          </nav>
         ) : null}
-      </form>
+      </div>
 
-      {tab.key === 'all' ? (
-        <nav aria-label="View" className="flex w-fit gap-1 rounded-md bg-card p-1">
-          {(['Board', 'List'] as const).map((view) => {
-            const list = view === 'List';
-            const qs = new URLSearchParams({
-              ...(list ? { view: 'list' } : {}),
-              ...(search ? { q: search } : {}),
-            }).toString();
-            return (
-              <Link
-                key={view}
-                href={qs ? `${base}?${qs}` : base}
-                aria-current={list === asList ? 'true' : undefined}
-                className={cn(
-                  'flex min-h-11 items-center rounded-[9px] px-4 text-sm text-muted-foreground no-underline',
-                  list === asList && 'bg-muted font-semibold text-foreground',
-                )}
-              >
-                {view}
-              </Link>
-            );
-          })}
-        </nav>
-      ) : null}
-
+      <h2 id="board-title" className="font-display text-lg font-semibold">
+        {heading}
+      </h2>
       {asList || shown.length === 0 ? (
         <PostList
           slug={workspace.slug}
-          title={heading}
           posts={shown}
           empty={
             posts.length === 0 ? (
@@ -162,7 +171,7 @@ export default async function PostsPage({
           }
         />
       ) : (
-        <Board slug={workspace.slug} title={heading} posts={shown} />
+        <Board slug={workspace.slug} posts={shown} />
       )}
     </>
   );

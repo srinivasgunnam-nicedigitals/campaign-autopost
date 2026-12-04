@@ -19,20 +19,9 @@ function line(p: PostSummary) {
 }
 
 /** One column per stage a post goes through; they stack on narrow screens. */
-export function Board({
-  slug,
-  title,
-  posts,
-}: {
-  slug: string;
-  title: string;
-  posts: PostSummary[];
-}) {
+export function Board({ slug, posts }: { slug: string; posts: PostSummary[] }) {
   return (
     <section aria-labelledby="board-title" className="flex min-w-0 flex-col gap-3">
-      <h2 id="board-title" className="font-display text-lg font-semibold">
-        {title}
-      </h2>
       <div className="grid grid-cols-1 items-start gap-3 min-[640px]:grid-cols-2 min-[1100px]:grid-cols-5">
         {POST_FILTERS.slice(1).map((column) => {
           const items = posts.filter((p) =>
@@ -51,7 +40,10 @@ export function Board({
                 <span>{column.label}</span>
                 <span className="text-muted-foreground">{items.length}</span>
               </h3>
-              <ul className="flex flex-col gap-2">
+              {items.length === 0 ? (
+                <p className="text-[13px] text-muted-foreground">None</p>
+              ) : null}
+              <ul className="flex flex-col gap-2 empty:hidden">
                 {items.map((p) => (
                   <li key={p.id}>
                     <Link

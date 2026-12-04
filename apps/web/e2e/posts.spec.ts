@@ -163,6 +163,81 @@ test('the post editor keeps the main draft first and the steps on a single row',
   expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(4);
 });
 
+test('Calendar returns to Today and New post shows the file picker', async ({ page }) => {
+  const user = await seedUser(1, 0);
+  seeded.push(user);
+  const brand = user.member[0];
+  if (!brand) throw new Error('no brand seeded');
+  await logIn(page, user);
+  await page.goto(`/w/${brand.slug}/calendar?week=2020-01-06`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('link', { name: 'Today' }).click();
+  await expect(page.getByText(/^Today ·/)).toBeVisible();
+  await page.goto(`/w/${brand.slug}/calendar?month=2020-01`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('link', { name: 'Today' }).click();
+  await expect(page.getByRole('link', { name: 'Month' })).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('link', { name: 'Today' })).toHaveCount(0);
+
+  await page.goto(`/w/${brand.slug}/new`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Choose files')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add campaigns in Settings' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Instagram' })).toBeChecked();
+});
+
+test('an approver can send a post back with a note', async ({ browser }) => {
+  const creator = await seedUser(1, 0);
+  seeded.push(creator);
+  const brand = creator.member[0];
+  if (!brand) throw new Error('no brand seeded');
+  const approver = await seedMember(brand, 'approver');
+  seeded.push(approver);
+
+  const maker = await (await browser.newContext()).newPage();
+  await logIn(maker, creator);
+  await newPost(maker, brand.slug);
+  await maker.getByLabel('Instagram caption').fill('First try');
+  await maker.getByLabel('Facebook caption').fill('First try');
+  await maker.getByRole('button', { name: 'Send for approval' }).click();
+  await expect(maker.getByText('Sent for approval.')).toBeVisible();
+
+  const checker = await (await browser.newContext()).newPage();
+  await logIn(checker, approver);
+  await checker.goto(maker.url(), { waitUntil: 'domcontentloaded' });
+  await checker.getByRole('button', { name: 'Send back to creator' }).click();
+  await checker.getByLabel('What should change?').fill('Mention the weekend');
+  await checker.getByRole('button', { name: 'Send back to creator' }).click();
+
+  await maker.reload({ waitUntil: 'domcontentloaded' });
+  await expect(maker.getByText('Mention the weekend')).toBeVisible();
+});
+
+test('brand voice and campaigns are saved in Settings', async ({ page }) => {
+  const user = await seedUser(1, 0);
+  seeded.push(user);
+  const brand = user.member[0];
+  if (!brand) throw new Error('no brand seeded');
+  const admin = await seedMember(brand, 'admin');
+  seeded.push(admin);
+
+  await logIn(page, admin);
+  await page.goto(`/w/${brand.slug}/settings`, { waitUntil: 'domcontentloaded' });
+  const voice = page.getByRole('region', { name: 'Brand voice' });
+  await voice.getByLabel('How this brand sounds').fill('Friendly and short');
+  await voice.getByRole('button', { name: 'Save brand voice' }).click();
+  await expect(voice.getByText('Saved.')).toBeVisible();
+
+  const campaigns = page.getByRole('region', { name: 'Campaigns' });
+  await campaigns.getByRole('button', { name: 'New campaign' }).click();
+  await campaigns.getByLabel('Campaign name').fill('Weekend offer');
+  await campaigns.getByRole('button', { name: 'Save campaign' }).click();
+  await expect(campaigns.getByText('Weekend offer')).toBeVisible();
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(voice.getByLabel('How this brand sounds')).toHaveValue('Friendly and short');
+  await page.goto(`/w/${brand.slug}/new`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('link', { name: 'Add campaigns in Settings' })).toHaveAttribute(
+    'href',
+    `/w/${brand.slug}/settings#campaigns`,
+  );
   await page.getByRole('combobox', { name: 'Campaign' }).click();
   await expect(page.getByRole('option', { name: 'Weekend offer' })).toBeVisible();
 });
