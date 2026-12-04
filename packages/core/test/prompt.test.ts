@@ -23,6 +23,9 @@ describe('prompt', () => {
       'leads with the benefit to the reader',
       'opens with a question',
       'said once',
+      'Never write a web address',
+      'added to Facebook automatically',
+      'differently in each of the three versions',
       'do not repeat the openings',
       'keep the brand and campaign hashtags',
     ]) {
