@@ -25,6 +25,11 @@ It is a **standalone product**: its own repo, database, storage, queue and login
 code, data or accounts with aivastra (a different product by the same team). Never import from,
 copy into, or plan inside aivastra. Since 2026-12-04 it runs at `scheduler.aivastra.com` on a
 CloudPanel VPS shared with other sites, but not with the main aivastra app (see Hosting).
+One exception, decided by the user on 2026-12-04: production email goes through aivastra's
+Resend account over SMTP (`smtps://resend:<key>@smtp.resend.com:465`, from
+`noreply@aivastra.com`), using the same API key as app.aivastra.com. No code is shared. If
+aivastra rotates that key, update `SMTP_URL` on this server too; a key of its own (sending only,
+limited to aivastra.com) would let either app rotate without breaking the other.
 
 ## Decisions (do not re-open without the user)
 
@@ -80,7 +85,10 @@ Space Grotesk (headings), self-hosted via `next/font`. Never a raw `<select>` â€
 
 Phase 1 plan (with Global Constraints and Review Focus): `docs/superpowers/plans/2026-12-01-phase-1-foundations.md`.
 It was executed task by task with an implementer + reviewer per task and a final whole-branch review.
-Nothing is deployed to a real server yet.
+Production has been live at https://scheduler.aivastra.com since 2026-12-04, deployed from GitHub on
+every push to `main`. The Owner account exists, and invite email and AI drafts (OpenAI) are switched on.
+Still placeholders on the server: `META_BUSINESS_ID` and `BACKUP_REMOTE`, so the nightly backup
+fails until it is set (`docs/deploy.md` step 6).
 
 Home, New post, Review (list and post page), Calendar and the brand voice and campaign parts of
 Settings are built. Inbox still shows its "arrives in Phase 5" placeholder.
