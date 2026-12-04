@@ -148,10 +148,18 @@ jobs:
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          # A secret pasted from a Windows file can carry CRLF line endings or a byte-order mark,
+          # and OpenSSH then can't read the key at all.
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' | sed '1s/^\xEF\xBB\xBF//' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
+          # The public fingerprint only, so a wrong key is obvious in the log.
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > ~/.ssh/deploy_key.pub; then
+            echo "DEPLOY_SSH_KEY is not a readable private key" >&2
+            exit 1
+          fi
+          echo "deploy key: $(ssh-keygen -lf ~/.ssh/deploy_key.pub)"
       - name: Copy the compose file and deploy script
         run: |
           scp -i ~/.ssh/deploy_key -P "$DEPLOY_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
