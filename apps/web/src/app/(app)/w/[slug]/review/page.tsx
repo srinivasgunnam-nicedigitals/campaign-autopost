@@ -2,6 +2,7 @@ import { formatDateTime, type PostSummary } from '@cap/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader } from '@/components/PageHeader';
+import { Card } from '@/components/ui/card';
 import { workspacePath } from '@/lib/nav';
 import { postDate, postKind, postTitle } from '@/lib/posts';
 import { getPosts, getWorkspace } from '@/lib/server-api';
@@ -28,7 +29,7 @@ export default async function ReviewPage({
     .filter((p) => p.status === 'in_review')
     .sort((a, b) => (a.scheduledAt ?? '9').localeCompare(b.scheduledAt ?? '9'));
   const drafts = posts.filter((p) => p.status === 'draft');
-  const selected = posts.find((p) => p.id === query.post) ?? waiting[0];
+  const selected = posts.find((p) => p.id === query.post) ?? waiting[0] ?? drafts[0];
   const next = waiting.find((p) => p.id !== selected?.id);
   const href = (p: PostSummary) => `${workspacePath(workspace.slug, 'review')}?post=${p.id}`;
 
@@ -51,11 +52,9 @@ export default async function ReviewPage({
                   p.id === selected?.id && 'bg-info shadow-[inset_0_0_0_1px_var(--primary)]',
                 )}
               >
-                <span className="truncate font-semibold">
-                  {postTitle(p)} · {postKind(p)}
-                </span>
+                <span className="line-clamp-2 break-words font-semibold">{postTitle(p)}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {p.authorName}
+                  {p.authorName} · {postKind(p)}
                   {date ? ` · ${formatDateTime(date.at)}` : ''}
                 </span>
               </Link>
@@ -68,7 +67,7 @@ export default async function ReviewPage({
 
   return (
     <div className="flex flex-wrap items-start gap-6">
-      <div className="flex w-full min-w-0 flex-col gap-5 min-[1100px]:w-60">
+      <div className="flex w-full min-w-0 flex-col gap-5 min-[1100px]:w-72">
         <PageHeader title="Review" subtitle={workspace.name} />
         {queue('Waiting for approval', waiting, 'Nothing is waiting.')}
         {queue('Drafts', drafts, 'No drafts.')}
@@ -88,9 +87,9 @@ export default async function ReviewPage({
             ) : null}
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Posts show up here once someone sends them for approval.
-          </p>
+          <Card className="text-sm text-muted-foreground">
+            <p>Nothing to review. Posts show up here once someone sends them for approval.</p>
+          </Card>
         )}
       </div>
     </div>

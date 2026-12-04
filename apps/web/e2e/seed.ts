@@ -123,6 +123,29 @@ export async function seedMember(brand: SeededBrand, role: Role): Promise<Seeded
   }
 }
 
+export async function seedPost(
+  brand: SeededBrand,
+  author: SeededUser,
+  values: Omit<typeof schema.posts.$inferInsert, 'workspaceId' | 'createdBy'>,
+): Promise<string> {
+  const db = createDb(databaseUrl());
+  try {
+    const [ws] = await db
+      .select({ id: schema.workspaces.id })
+      .from(schema.workspaces)
+      .where(eq(schema.workspaces.slug, brand.slug));
+    if (!ws) throw new Error(`no brand with slug ${brand.slug}`);
+    const [post] = await db
+      .insert(schema.posts)
+      .values({ ...values, workspaceId: ws.id, createdBy: author.id })
+      .returning({ id: schema.posts.id });
+    if (!post) throw new Error('post insert returned no row');
+    return post.id;
+  } finally {
+    await db.$client.end();
+  }
+}
+
 /**
  * Undoes a run's footprint without cascading deletes: the seeded brands (and any brand a spec
  * created, listed in `member`) are archived, so they drop out of /api/me and every dev Owner's

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { retireSeeded, type SeededUser, seedMember, seedUser } from './seed';
+import { retireSeeded, type SeededUser, seedMember, seedPost, seedUser } from './seed';
 
 // Needs the dev stack (Postgres, Redis, MinIO). AI is left off: captions are typed by hand.
 const seeded: SeededUser[] = [];
@@ -84,6 +84,40 @@ test('a creator sends a post for approval and an approver schedules it', async (
   await checker.goto(url, { waitUntil: 'domcontentloaded' });
   await checker.getByRole('button', { name: 'Take off the schedule' }).click();
   await expect(checker.getByRole('button', { name: 'Approve and schedule' })).toBeVisible();
+});
+
+test('Review opens the first draft when nothing is waiting', async ({ page }) => {
+  const user = await seedUser(1, 0);
+  const brand = user.member[0];
+  if (!brand) throw new Error('no brand seeded');
+  const admin = await seedMember(brand, 'admin');
+  seeded.push(user, admin);
+
+  const draftId = await seedPost(brand, admin, {
+    platforms: ['instagram'],
+    instagramCaption: 'Warm bread is back',
+  });
+  await logIn(page, admin);
+  const review = `/w/${brand.slug}/review`;
+  await page.goto(review, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { level: 2, name: /Warm bread is back/ })).toBeVisible();
+  await expect(page.getByText(/Posts show up here once someone/)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Warm bread is back/ })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+
+  await seedPost(brand, admin, {
+    platforms: ['instagram'],
+    instagramCaption: 'Sourdough for Saturday',
+    status: 'in_review',
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(
+    page.getByRole('heading', { level: 2, name: /Sourdough for Saturday/ }),
+  ).toBeVisible();
+  await page.goto(`${review}?post=${draftId}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { level: 2, name: /Warm bread is back/ })).toBeVisible();
 });
 
 test('an approver can send a post back with a note', async ({ browser }) => {
