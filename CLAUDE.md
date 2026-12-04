@@ -21,9 +21,10 @@ signs off, and the worker publishes to Instagram, Facebook and WhatsApp at the s
 Nothing is published until an approver says yes. Target: upload to scheduled post in about
 two minutes, for a non-technical person.
 
-It is a **standalone product**: its own repo, its own VPS and subdomain, its own database,
-storage, queue and logins. It shares no code, data, accounts or infrastructure with aivastra
-(a different product by the same team). Never import from, copy into, or plan inside aivastra.
+It is a **standalone product**: its own repo, database, storage, queue and logins. It shares no
+code, data or accounts with aivastra (a different product by the same team). Never import from,
+copy into, or plan inside aivastra. Since 2026-12-04 it runs at `scheduler.aivastra.com` on a
+CloudPanel VPS shared with other sites, but not with the main aivastra app (see Hosting).
 
 ## Decisions (do not re-open without the user)
 
@@ -34,7 +35,7 @@ storage, queue and logins. It shares no code, data, accounts or infrastructure w
 | Roles | Per workspace: Creator (upload, edit), Approver (approve, schedule), Admin (brand settings; can also create, approve and schedule). Above all brands: Owner, the one super admin (creates workspaces, connects Meta accounts, and alone invites people and decides which brands each gets and with what role). Decided 2026-12-03 (`docs/superpowers/specs/2026-12-03-people-access-design.md`). |
 | Approval | A creator cannot approve their own post unless the Owner allows it for that workspace. One approval covers every platform in the post. Editing after approval sends it back for approval. WhatsApp sends show an estimated cost before approval. Audit trail of who approved what. |
 | Stack | All TypeScript. Next.js + shadcn/ui dashboard, Fastify API, BullMQ on Redis worker, Postgres 16, MinIO (S3-compatible, must give temporary public links Instagram can fetch). |
-| Hosting | One VPS of its own, Docker Compose, Caddy for HTTPS on its own subdomain, India data centre. Nightly backups copied off the VPS. |
+| Hosting | Changed by the user 2026-12-04 (`docs/superpowers/specs/2026-12-04-production-deploy-design.md`): `https://scheduler.aivastra.com` on a CloudPanel VPS shared with other sites (not the main aivastra app). The domain is proxied by Cloudflare (kept on 2026-12-04 to hide the shared server's IP; videos capped at 95 MB under Cloudflare's 100 MB upload limit). CloudPanel's Nginx does HTTPS and proxies to Docker Compose on 127.0.0.1 only; media is served under the same domain (`/cap-media/`), no `media.` host. GitHub Actions checks, builds the images to GHCR and deploys over SSH on every push to `main`; the server never builds. Nightly backups copied off the VPS. |
 | Logins | Email + password built into our backend. People join by email invite, sent by the Owner only. |
 | AI | Built from scratch in TypeScript (Phase 2); no prior module exists (an "existing Python AI module" in early drafts never existed). Claude, Gemini or OpenAI behind one setting. English only. Never publishes on its own. Returns: summary of what it sees, per-platform copy, two alternative captions for the approver to pick, list of issues. Drafts write for search and reach: searchable words in the first line, caption and alt text; specific hashtags (generic ones dropped); the brand's last 10 captions and their hashtags are shown so openings and tag sets vary; engagement bait is flagged. |
 | Guardrails | Hashtags trimmed to Instagram's limit (5) keeping brand + campaign tags; caption/hook length limits; banned words and risky claims flagged; creative-vs-brief mismatch flagged; one automatic AI retry, the rest to the human. Generic hashtags are dropped; repeated Instagram openings and engagement bait are flagged and retried. A web address in an Instagram caption or alternative is flagged and retried. |
@@ -91,9 +92,10 @@ Phases 2 and 3 plan: `docs/superpowers/plans/2026-12-03-phase-2-3-posts-ai-publi
 1. **Meta setup (plan Task 0):** in our Meta Business portfolio create a system user, give it the
    launch brand's Facebook Page and Instagram account (WhatsApp is on hold, see Decisions → Scope now), generate a
    long-lived token with the needed permissions. Note the Business portfolio id (`META_BUSINESS_ID`).
-2. **Deploy** per `docs/deploy.md`: India-region VPS, firewall 22/80/443, **two** DNS A records
-   (`<subdomain>` and `media.<subdomain>`, grey-cloud/no proxy), `.env.production`, build,
-   `migrate`, up, create the Owner.
+2. **Deploy** per `docs/deploy.md` steps 1–5: the `deploy` user and folder, GHCR login on the
+   server, `.env.production`, the CloudPanel site, certificate and vhost
+   (`infra/nginx/scheduler.aivastra.com.conf`), the GitHub `production` environment, then a push
+   to `main`, then create the Owner.
 3. **Gate:** Owner and one invited Admin can log in; launch brand exists with its Facebook Page and
    Instagram account assigned; **Check connection shows "Ready to post" for Facebook and
    Instagram**, with nothing published (WhatsApp is not part of the gate while it is on hold); one nightly backup has landed off the VPS. Confirm with a
@@ -106,7 +108,7 @@ Phases 2 and 3 plan: `docs/superpowers/plans/2026-12-03-phase-2-3-posts-ai-publi
 - Add the AI provider and key (`docs/deploy.md`, "Turning on AI drafts") and check a real draft.
   `AI_MODEL` is required for Gemini and OpenAI; Claude has a default.
 - Run the publishing gate on real accounts (`docs/deploy.md` section 10). Instagram must be able to
-  fetch media from the public `media.` host, so this needs the VPS.
+  fetch media from `https://scheduler.aivastra.com/cap-media/...`, so this needs the VPS.
 - Not built: daily token health check; reading Meta's live publishing limit; audio transcripts;
   UI for archiving a brand.
 - Post results: built 2026-12-03 on branch `posts-analytics`. The worker reads each published post's numbers from Meta (`refreshMetrics`, every 10 min for posts whose numbers are over 3 h old, for 30 days; settings in `METRICS` in `limits.ts`) into `post_targets.metrics/metrics_at/permalink`. Never checked against live Meta: the insight metric names (`METRICS.facebookInsights`/`instagramInsights`) may need changing when the gate runs; if Meta refuses them, likes/comments/shares still show and reach shows as missing. Link clicks on campaign URLs (UTM) are not read yet.
@@ -141,7 +143,8 @@ apps/web       Next.js 15 App Router + Tailwind + shadcn/ui. Port 3400. Proxies 
 packages/core  Server code the API and worker share: Graph client, storage, AI providers, publishing.
 packages/db    Drizzle ORM schema + migrations (postgres.js). `@cap/db/testing` → withTestDb().
 packages/shared  Zod schemas and the role matrix `can(actor, action)`, shared by api and web.
-infra/         Dev + prod compose, Caddyfile, backup image/script/cron.
+infra/         Dev + prod compose, deploy.sh, the Nginx vhost for CloudPanel, backup image/script/cron.
+.github/       deploy.yml: check → build images to GHCR → deploy over SSH, on push to main.
 docs/          deploy.md, mockups, plans.
 ```
 All packages are scoped `@cap/*`. Node ≥ 22, ESM only, TypeScript strict (root TS 7), pnpm only.
@@ -160,12 +163,12 @@ All packages are scoped `@cap/*`. Node ≥ 22, ESM only, TypeScript strict (root
 - **Limits** (hashtags, lengths, retries) live in `packages/shared/src/limits.ts`.
 - **Audit:** every Admin/Owner mutation calls `recordAudit(tx, …)` inside the same transaction; if the audit insert fails the mutation rolls back. `audit_log` is append-only via a trigger.
 - **Sessions:** random token in an HttpOnly, SameSite=Lax (Secure in production) `sid` cookie that lives 400 days; the DB stores only its sha256 hash. The server-side `expires_at` (30 days, slid at most hourly on use) is the **only** authority. Logout deletes the row and clears the cookie.
-- **Login limits:** 10 per 15 min per IP+email and 50 per 15 min per IP. Invite routes 20 per 15 min per IP. Account check 10 per hour per workspace. `TRUST_PROXY_HOPS` = 0 in dev, **1** in prod (Caddy is the one hop).
+- **Login limits:** 10 per 15 min per IP+email and 50 per 15 min per IP. Invite routes 20 per 15 min per IP. Account check 10 per hour per workspace. `TRUST_PROXY_HOPS` = 0 in dev, **1** in prod (Nginx is the one hop: it takes the client address from Cloudflare's `CF-Connecting-IP` and replaces `X-Forwarded-For` with it).
 - **Invites:** sent only by the Owner (People screen); one invite can carry several brands, each with a role (`invite_brands`). `invites.kind` is `owner` or `brands`, and only `owner` can make an Owner. Single-use, 7-day expiry, one open invite per (email, kind) (partial unique index). Inviting an address that has an account adds the brands at once, with no email. Reuse/expiry → "This invite link has expired or was already used". An existing account must be logged in as the invited email to accept (409 `login_required`). Owner invites come only from the CLI (`owner:create`, prints only the link).
-- **Secrets never in logs:** pino redacts password/token/accessToken/authorization/cookie/*.secret (nested too); a request serializer redacts `/invites/<token>`; 500 logs go through `safeError()` (SQL text + PG code/constraint/table, never bound params); the worker logs only the recipient's domain; Next dev request logging is off; Caddy has no access log and strips URI/headers from its error log; `/invite/*` and `/login` send `Referrer-Policy: no-referrer`. Never print a credential value — report name, set/unset, length.
+- **Secrets never in logs:** pino redacts password/token/accessToken/authorization/cookie/*.secret (nested too); a request serializer redacts `/invites/<token>`; 500 logs go through `safeError()` (SQL text + PG code/constraint/table, never bound params); the worker logs only the recipient's domain; Next dev request logging is off; the site's Nginx access log is off (`access_log off` in the vhost); `/invite/*` and `/login` send `Referrer-Policy: no-referrer`. Never print a credential value — report name, set/unset, length.
 - **Meta:** one global `meta_connections` row holds the system-user token, AES-256-GCM encrypted (`iv:tag:ct` base64, key `TOKEN_ENC_KEY`, 32 bytes base64). Never returned by any API. `GET /meta/connection` returns only `{connected, label, connectedAt}`. Assigned accounts live in `workspace_accounts` (an account belongs to at most one brand); Instagram rows keep the non-secret `linked_page_id`. **Page tokens are fetched live** (`GET {page-id}?fields=access_token` with the system token) at check time — a Page without one gets the "permission" message and can't be assigned. Reconnecting (one new system-user token) fixes every brand at once. Graph version from `META_GRAPH_VERSION`; base URL from `META_GRAPH_BASE_URL` (tests point it at a stub). Graph errors map to kinds auth / permission / rate_limit / other → plain sentences; Meta's own text is never forwarded.
 - **Check connection never publishes:** Facebook posts `published=false` and deletes it (a failed delete still counts as ok); Instagram creates a media container from a presigned MinIO image and never publishes; WhatsApp reads the number. Result is HTTP 200 `[{platform, ok, message}]` even for a dead token; ok message is "Ready to post".
-- **Storage:** MinIO, path-style. Presigned GETs are signed against `S3_PUBLIC_ENDPOINT`, which in prod is the dedicated host `https://media.<APP_DOMAIN>` (a `/media/` path prefix broke SigV4 signing — don't go back to it). The media host forwards only GET/HEAD; the MinIO console and admin API are not exposed.
+- **Storage:** MinIO, path-style. Presigned GETs are signed against `S3_PUBLIC_ENDPOINT`, which in prod is the app's own host `https://<APP_DOMAIN>`: links are `/<bucket>/<key>` (bucket `cap-media`), and Nginx passes `/cap-media/` to MinIO with the path and Host unchanged, GET/HEAD only. Never put a prefix such as `/media/` in front that the proxy strips: SigV4 signs the path and Host, so a rewrite breaks every link. The MinIO console and admin API are not exposed.
 - **Web specifics:** `API_INTERNAL_URL` is baked in at `next build` (rewrites go into routes-manifest) — pass it as a build arg. Middleware only checks that the `sid` cookie exists; `/login`, `/invite/*`, `/_next`, `/api` and static files are public. The `next` param goes through the `safeNext` open-redirect guard (server and client). Server components call the API through `src/lib/server-api.ts` (server-only, forwards only `sid`, `cache: 'no-store'`, 401 → `/login`, network errors → plain `ApiError`). Error boundaries (`app/error.tsx`, `(app)/error.tsx`, `global-error.tsx`) show "We couldn't load this page" with Try again. Interactive controls stay disabled until hydration (`useHydrated`), and forms POST, so secrets never land in a URL.
 - **Migrations are append-only.** Never edit or renumber an existing migration (0000–0006 exist); add a new one with `pnpm db:generate` and check the snapshot `prevId` chain. Prod runs them with the one-shot `migrate` service; the API never migrates on boot.
 
@@ -206,10 +209,13 @@ spec runs only with `E2E_API_DOWN=1`. Repeated runs can trip the login/invite ra
 
 ## Production
 
-Everything is in `docs/deploy.md` (server, DNS, env, first deploy, Owner, backups, restore, updates,
-re-pinning images, running the gate). Facts worth knowing up front:
-- `infra/docker-compose.prod.yml`: only Caddy publishes ports (80, 443, 443/udp). Postgres, Redis, MinIO publish nothing. Containers run non-root; multi-stage images; no secrets in images or build args.
-- Caddy: `{$APP_DOMAIN}` → `/api/*` to `api:4000`, rest to `web:3000`; `media.{$APP_DOMAIN}` → `minio:9000` (GET/HEAD only). Automatic HTTPS, HSTS, `nosniff`; it does not override the app's Referrer-Policy.
+Everything is in `docs/deploy.md` (server, deploy user, env, CloudPanel vhost, GitHub settings,
+first deploy, Owner, backups, restore, releases and rollback, re-pinning images, running the gate).
+Facts worth knowing up front:
+- **Releases:** `.github/workflows/deploy.yml` on every push to `main`: `check` (lint, typecheck, unit, integration on the dev compose stack) → `build` (web, api, worker, backup images to `ghcr.io/srinivasgunnam-nicedigitals/campaign-autopost/<name>:<sha>`) → `deploy` (environment `production`, one at a time): copies the compose file and `infra/deploy.sh` to `DEPLOY_PATH` over SSH and runs `./deploy.sh <sha>`. A manual run with `tag` = an older SHA rolls back without building. Pushing to `main` deploys to production — treat it as such.
+- `infra/deploy.sh <sha>`: pull → data services → `migrate` → `up -d --no-build --remove-orphans` → wait ≤ 5 min for `api`, `web`, `worker` healthy; on failure, logs and restarts the previous `.deployed-tag`. Keeps three releases' images. Never prints settings.
+- `infra/docker-compose.prod.yml`: images `${IMAGE_REGISTRY}/<name>:${IMAGE_TAG}`; ports only on 127.0.0.1 (web `WEB_PORT` 3400, api `API_PORT` 4400, MinIO `MINIO_PORT` 9200); Postgres and Redis publish nothing. Containers run non-root; multi-stage images; no secrets in images or build args.
+- CloudPanel's Nginx (`infra/nginx/scheduler.aivastra.com.conf`, pasted into the site's vhost): real client IP from `CF-Connecting-IP` for Cloudflare's ranges only, no `global_settings` include, `/api/` → 4400 (110 MB bodies), `/cap-media/` → 9200 (GET/HEAD, Host passed through), `/minio/` → 404, rest → 3400. HSTS, `nosniff`, `X-Frame-Options: DENY` + `frame-ancestors 'none'` (the app sets no frame headers), `access_log off`; it does not set Referrer-Policy (the app does, on `/invite` and `/login`).
 - MinIO and `mc` come from Chainguard images pinned by digest (official `minio/minio` images are no longer published; the dev stack's `bitnamilegacy` images are for local dev only).
 - Backups: `backup` container, 02:30 IST daily (`TZ=Asia/Kolkata`, supercronic): `pg_dump -Fc` + `mc mirror` into a dated folder → `rclone copy` + verify to `BACKUP_REMOTE` → prune remote copies older than 14 days → remove local copy. Fails loudly (non-zero exit, container logs).
 - `.env.production.example` lists every variable; `TRUST_PROXY_HOPS=1`. There is no `SESSION_SECRET` (removed: nothing used it).

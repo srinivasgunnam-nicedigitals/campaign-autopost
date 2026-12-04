@@ -2,6 +2,6 @@
 # a CRLF shebang or crontab line fails inside the container.
 *.sh text eol=lf
 infra/backup.cron text eol=lf
-infra/Caddyfile text eol=lf
+infra/nginx/*.conf text eol=lf
 **/Dockerfile text eol=lf
 infra/*.Dockerfile text eol=lf
