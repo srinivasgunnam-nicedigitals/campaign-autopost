@@ -112,7 +112,10 @@ export function CommandMenu({
           </>
         ) : null}
       </DialogTrigger>
-      <DialogContent aria-describedby={undefined} className="max-w-lg gap-3">
+      <DialogContent
+        aria-describedby={undefined}
+        className="top-[15vh] max-h-[calc(85dvh-1rem)] max-w-lg translate-y-0 gap-3"
+      >
         <DialogTitle>Search or jump to</DialogTitle>
         <form onSubmit={onSubmit}>
           <Input

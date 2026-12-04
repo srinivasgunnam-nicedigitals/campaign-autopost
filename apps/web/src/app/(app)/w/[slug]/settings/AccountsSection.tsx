@@ -1,11 +1,13 @@
 'use client';
 
 import type { AccountCheckResult } from '@cap/shared';
+import Link from 'next/link';
 import { useState } from 'react';
 import { FormError } from '@/components/auth/FormError';
 import { SettingsCard } from '@/components/SettingsCard';
 import { Button } from '@/components/ui/button';
 import { ApiError, api } from '@/lib/api';
+import { OWNER_PATH } from '@/lib/nav';
 import { type BrandAccount, PLATFORM_NAME } from '@/lib/settings';
 import { useHydrated } from '@/lib/use-hydrated';
 
@@ -17,7 +19,15 @@ const PROBLEM = 'text-warn-foreground';
  * with brand settings (admins and the Owner); only the Owner connects or removes accounts, on the
  * Owner tools page.
  */
-export function AccountsSection({ slug, accounts }: { slug: string; accounts: BrandAccount[] }) {
+export function AccountsSection({
+  slug,
+  accounts,
+  isOwner,
+}: {
+  slug: string;
+  accounts: BrandAccount[];
+  isOwner: boolean;
+}) {
   const [results, setResults] = useState<AccountCheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,7 +95,20 @@ export function AccountsSection({ slug, accounts }: { slug: string; accounts: Br
         </Button>
       ) : null}
       <p className="text-[13px] text-muted-foreground">
-        Only the Owner can connect or remove accounts.
+        {isOwner ? (
+          <>
+            Connect or remove accounts in{' '}
+            <Link
+              href={OWNER_PATH}
+              className="inline-flex min-h-11 items-center font-semibold text-foreground hover:underline"
+            >
+              Owner tools
+            </Link>
+            .
+          </>
+        ) : (
+          'Only the Owner can connect or remove accounts.'
+        )}
       </p>
     </SettingsCard>
   );

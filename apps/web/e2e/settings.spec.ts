@@ -139,7 +139,11 @@ test('the Owner creates a brand, connects Meta, assigns accounts and checks them
   const accounts = page.getByRole('region', { name: 'Connected accounts' });
   await expect(accounts.getByText(STUB_PAGE_NAME)).toBeVisible();
   await expect(accounts.getByText(STUB_IG_NAME)).toBeVisible();
-  await expect(accounts.getByText('Only the Owner can connect or remove accounts.')).toBeVisible();
+  await expect(accounts.getByRole('link', { name: 'Owner tools' })).toHaveAttribute(
+    'href',
+    '/owner',
+  );
+  await expect(accounts.getByText('Only the Owner can connect or remove accounts.')).toHaveCount(0);
   await accounts.getByRole('button', { name: 'Check connection' }).click();
   const results = accounts.getByRole('status');
   await expect(results.getByText('Facebook Page: Ready to post')).toBeVisible();
@@ -150,13 +154,63 @@ test('the Owner creates a brand, connects Meta, assigns accounts and checks them
   );
 
   // The self-approval switch is the Owner's, and it saves.
-  const selfApproval = page.getByRole('switch', { name: 'Let creators approve their own posts' });
+  const team = page.getByRole('region', { name: 'Team' });
+  await expect(
+    team.getByText('No one else has joined yet. The Owner can open every brand.'),
+  ).toBeVisible();
+  const selfApproval = team.getByRole('switch', { name: /Let creators approve their own posts/ });
+  await expect(selfApproval).toHaveAccessibleName('Let creators approve their own posts: Off');
   await expect(selfApproval).toHaveAttribute('aria-checked', 'false');
   await selfApproval.click();
+  await expect(selfApproval).toHaveAccessibleName('Let creators approve their own posts: On');
   await expect(selfApproval).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('Creators can now approve their own posts.')).toBeVisible();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(selfApproval).toHaveAttribute('aria-checked', 'true');
+
+  const voice = page.getByRole('region', { name: 'Brand voice' });
+  await expect(voice.getByLabel('How this brand sounds')).toHaveAttribute(
+    'placeholder',
+    'For example: warm, simple, a little playful. Never pushy.',
+  );
+  await expect(voice.getByLabel('Words to avoid')).toHaveAttribute(
+    'placeholder',
+    'For example: cheap, guaranteed',
+  );
+  await expect(voice.getByLabel('Brand hashtags')).toHaveAttribute(
+    'placeholder',
+    'For example: #AiVastra #VirtualTryOn',
+  );
+  await expect(voice.getByLabel('Past posts that did well')).toHaveAttribute(
+    'placeholder',
+    'Paste a caption, then a line with ---, then the next one',
+  );
+  const campaigns = page.getByRole('region', { name: 'Campaigns' });
+  await campaigns.getByRole('button', { name: 'New campaign' }).click();
+  await expect(campaigns.getByRole('button', { name: 'New campaign' })).toHaveCount(0);
+  await expect(campaigns.getByLabel('Offer', { exact: true })).toHaveAttribute(
+    'placeholder',
+    'For example: 30% off',
+  );
+  await expect(campaigns.getByLabel('Link', { exact: true })).toHaveAttribute(
+    'placeholder',
+    'https://…',
+  );
+  await expect(campaigns.getByText('Starts with https://')).toBeVisible();
+  await campaigns.getByRole('button', { name: 'Cancel' }).click();
+  await expect(campaigns.getByRole('button', { name: 'New campaign' })).toBeVisible();
+
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', { name: 'Search or jump to' });
+  await expect(dialog).toBeVisible();
+  const before = await dialog.boundingBox();
+  if (!before) throw new Error('Search dialog has no bounding box');
+  await dialog.getByRole('textbox').fill('zzzz');
+  await expect(dialog.getByRole('button', { name: 'Search posts for “zzzz”' })).toBeVisible();
+  const after = await dialog.boundingBox();
+  if (!after) throw new Error('Search dialog has no bounding box after filtering');
+  expect(after.height).toBeLessThan(before.height);
+  expect(Math.abs(after.y - before.y)).toBeLessThan(2);
 });
 
 test('an admin of the brand sees the team and checks accounts, but cannot change who is on it', async ({
@@ -173,6 +227,7 @@ test('an admin of the brand sees the team and checks accounts, but cannot change
   await expect(team.getByText(creator.email)).toBeVisible();
   const accounts = page.getByRole('region', { name: 'Connected accounts' });
   await expect(accounts.getByRole('button', { name: 'Check connection' })).toBeVisible();
+  await expect(accounts.getByText('Only the Owner can connect or remove accounts.')).toBeVisible();
   await expect(page.getByRole('switch', { name: /approve their own posts/ })).toHaveCount(0);
   await expect(
     page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Owner tools' }),
