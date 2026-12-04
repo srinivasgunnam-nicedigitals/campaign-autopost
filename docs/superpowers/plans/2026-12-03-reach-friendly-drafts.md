@@ -458,6 +458,114 @@ git commit -m "feat: alternatives take set angles and each caption says its call
 
 ---
 
+### Task 5: No web addresses in Instagram captions; the offer said differently in each version
+
+Added 2026-12-03 after the Task 4 live check, once `reach-drafts` was merged into `main`
+(`5981aed`). Work on a new branch `drafts-no-links` from `main`.
+
+The live check found two problems:
+- **Web addresses in Instagram captions.** Every Instagram version ended "Browse the collection
+  at https://shop.example.com/". Instagram does not make caption links tappable, and
+  `composeCaption` would swap the address for the longer UTM-tagged one. Facebook already gets
+  the campaign link added automatically, so the AI never needs to write it.
+- **Repeated wording.** Almost the same offer sentence ("The Diwali Sale offers 30% off. Browse the
+  collection…") appeared in all six versions across the two posts.
+
+Decision on the repeated wording: fix it with the prompt only, with no code check. Every post in a
+campaign has to mention the same offer, so a sentence-match check would fire on most campaign
+posts and use up the one retry.
+
+**Files:**
+- Modify: `packages/core/src/ai/prompt.ts` (`SYSTEM`)
+- Modify: `packages/shared/src/guardrails.ts` (`applyGuardrails`)
+- Modify: `CLAUDE.md` (Guardrails row of Decisions)
+- Test: `packages/core/test/prompt.test.ts`, `packages/shared/test/guardrails.test.ts`, `packages/core/test/draft.int.test.ts`
+
+**Interfaces:**
+- Consumes: `retry` inside `applyGuardrails` (Task 1), `CaptionDraft.alternatives` (Task 4).
+- Produces: `applyGuardrails` adds one fixable issue, worded exactly `The Instagram caption has a web address. Links can't be tapped on Instagram, so leave it out.`, when `instagramCaption` or any alternative matches `/https?:\/\/|\bwww\.[\p{L}\p{N}]/iu`. It is pushed at most once. The Facebook caption is not checked, because `composeCaption` tags a link there.
+- Produces: two new lines under "Write for reach and search" in `SYSTEM`, worded exactly:
+  - `- Never write a web address in instagram.hook, instagram.caption or alternatives: links cannot be tapped on Instagram. Leave it out of facebook.caption and facebook.callToAction too; the campaign link is added to Facebook automatically.`
+  - `- Word the offer and the call to action differently in each of the three versions, and differently from the recent posts.`
+- `composeCaption` and what is saved do not change.
+
+- [ ] **Step 1: Write the failing tests**
+
+In `prompt.test.ts`, extend the phrase list of 'tells the AI to write for search and reach' with
+`'Never write a web address'`, `'added to Facebook automatically'` and
+`'differently in each of the three versions'`.
+
+In `guardrails.test.ts`, inside 'applyGuardrails reach checks':
+
+```ts
+const link = "The Instagram caption has a web address. Links can't be tapped on Instagram, so leave it out.";
+it('flags a web address in the Instagram caption, for a retry', () => {
+  const out = applyGuardrails(
+    { ...draft, instagramCaption: 'A short hook\nShop at https://shop.example.com/' },
+    rules,
+  );
+  expect(out.fixable).toEqual([link]);
+});
+it('flags web addresses in the alternatives once', () => {
+  const out = applyGuardrails(
+    { ...draft, alternatives: ['Other start\nSee www.shop.com', 'Third start\nhttp://x.com'] },
+    rules,
+  );
+  expect(out.issues).toEqual([link]);
+});
+// guards: pass before and after the change
+it('leaves a web address in the Facebook caption alone', () => {
+  const out = applyGuardrails({ ...draft, facebookCaption: 'Shop at https://shop.example.com/' }, rules);
+  expect(out.issues).toEqual([]);
+});
+it('does not take a dotted word for a web address', () => {
+  const out = applyGuardrails(
+    { ...draft, instagramCaption: 'A short hook\nBuilt with Node.js, 2.5 m wide' },
+    rules,
+  );
+  expect(out.issues).toEqual([]);
+});
+```
+
+In `draft.int.test.ts`:
+
+```ts
+it('retries once when the Instagram caption has a web address', async () => {
+  const { postId } = await pending();
+  const linked = JSON.parse(reply());
+  linked.instagram.caption = 'Shop now at https://shop.example.com/';
+  const { provider, requests } = fake(JSON.stringify(linked), reply());
+  await run(provider, postId);
+  expect(requests).toHaveLength(2);
+  expect(requests[1]?.text).toContain('has a web address');
+});
+```
+
+(`reply()` contains no web address, so existing tests are unaffected.)
+
+- [ ] **Step 2: Run to see them fail**
+
+Run: `pnpm exec vitest run packages/core/test/prompt.test.ts packages/shared/test/guardrails.test.ts packages/core/test/draft.int.test.ts`
+Expected: the new tests FAIL except the two guards; all earlier tests pass.
+
+- [ ] **Step 3: Implement** the two `SYSTEM` lines and the check in `applyGuardrails`, placed with
+the other Instagram checks before `all` is built. In `CLAUDE.md`, add to the end of the Guardrails
+row: `A web address in an Instagram caption or alternative is flagged and retried.`
+
+- [ ] **Step 4: Run everything**
+
+Run: `pnpm test && pnpm exec vitest run packages/core/test/draft.int.test.ts && pnpm exec biome check apps packages infra && pnpm typecheck`
+Expected: all pass, 0 warnings.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add packages CLAUDE.md
+git commit -m "feat: Instagram drafts carry no web address, and each version words the offer its own way"
+```
+
+---
+
 ## After the tasks
 
 With a real AI key set locally, for one brand, create two posts with similar photos, at least one
@@ -470,5 +578,7 @@ each post:
 - (Task 4) the Instagram call to action appears once, at the end, and not in the first line;
   the Facebook call to action is not also in the Facebook caption;
 - (Task 4) the first alternative leads with a benefit, the second with a question or a short
-  moment, and all three versions open differently.
+  moment, and all three versions open differently;
+- (Task 5) no Instagram version contains a web address, the Facebook post ends with the tagged
+  campaign link exactly once, and the offer is worded differently in each version.
 Report the results to the user before merging, quoting the three versions of each post.
