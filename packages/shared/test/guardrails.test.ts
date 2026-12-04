@@ -123,6 +123,38 @@ describe('applyGuardrails reach checks', () => {
     expect(out.fixable).toHaveLength(1);
   });
 
+  const link =
+    "The Instagram caption has a web address. Links can't be tapped on Instagram, so leave it out.";
+  it('flags a web address in the Instagram caption, for a retry', () => {
+    const out = applyGuardrails(
+      { ...draft, instagramCaption: 'A short hook\nShop at https://shop.example.com/' },
+      rules,
+    );
+    expect(out.fixable).toEqual([link]);
+  });
+  it('flags web addresses in the alternatives once', () => {
+    const out = applyGuardrails(
+      { ...draft, alternatives: ['Other start\nSee www.shop.com', 'Third start\nhttp://x.com'] },
+      rules,
+    );
+    expect(out.issues).toEqual([link]);
+  });
+  // guards: pass before and after the change
+  it('leaves a web address in the Facebook caption alone', () => {
+    const out = applyGuardrails(
+      { ...draft, facebookCaption: 'Shop at https://shop.example.com/' },
+      rules,
+    );
+    expect(out.issues).toEqual([]);
+  });
+  it('does not take a dotted word for a web address', () => {
+    const out = applyGuardrails(
+      { ...draft, instagramCaption: 'A short hook\nBuilt with Node.js, 2.5 m wide' },
+      rules,
+    );
+    expect(out.issues).toEqual([]);
+  });
+
   const same =
     'Two of the caption versions start the same way. Each version should open differently.';
   it('flags an alternative that opens like the main caption, for a retry', () => {

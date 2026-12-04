@@ -263,3 +263,14 @@ it('keeps the warning when the retry still has matching alternative openings', a
     'Two of the caption versions start the same way. Each version should open differently.',
   );
 });
+
+it('retries once when the Instagram caption has a web address', async () => {
+  const { postId } = await pending();
+  const linked = JSON.parse(reply());
+  linked.instagram.caption = 'Shop now at https://shop.example.com/';
+  const { provider, requests } = fake(JSON.stringify(linked), reply());
+  await run(provider, postId);
+  expect(requests).toHaveLength(2);
+  expect(requests[1]?.text).toContain('has a web address');
+  expect((await load(postId)).instagramCaption).not.toContain('https://');
+});

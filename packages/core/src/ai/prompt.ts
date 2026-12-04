@@ -46,6 +46,8 @@ Write for reach and search:
   as #love, #instagood, #viral or #fyp.
 - instagram.altText: plainly describe what is in the media, including any visible text.
 - One clear call to action per caption, said once. No engagement bait such as "tag a friend" or "like and share".
+- Never write a web address in instagram.hook, instagram.caption or alternatives: links cannot be tapped on Instagram. Leave it out of facebook.caption and facebook.callToAction too; the campaign link is added to Facebook automatically.
+- Word the offer and the call to action differently in each of the three versions, and differently from the recent posts.
 - Be original: do not repeat the openings or phrases of the recent posts. Vary the
   post-specific hashtags from their sets, but keep the brand and campaign hashtags.`;
 

@@ -47,6 +47,8 @@ const mentions = (text: string, word: string) =>
 const percents = (text: string) => new Set(text.match(/\d+(?:\.\d+)?\s?%/g)?.map(compact) ?? []);
 const compact = (s: string) => s.replace(/\s/g, '');
 
+const webAddress = /https?:\/\/|\bwww\.[\p{L}\p{N}]/iu;
+
 const normalizeHook = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /**
@@ -83,6 +85,15 @@ export function applyGuardrails(draft: CaptionDraft, rules: GuardrailRules) {
   const withTags = draft.instagramCaption.length + hashtags.join(' ').length + 2;
   if (withTags > LIMITS.instagramCaption) {
     retry(`The Instagram caption is longer than ${LIMITS.instagramCaption} characters.`);
+  }
+
+  if (
+    webAddress.test(draft.instagramCaption) ||
+    draft.alternatives?.some((caption) => webAddress.test(caption))
+  ) {
+    retry(
+      "The Instagram caption has a web address. Links can't be tapped on Instagram, so leave it out.",
+    );
   }
 
   const all = `${draft.instagramCaption}\n${draft.facebookCaption}\n${hashtags.join(' ')}`;
