@@ -15,22 +15,30 @@ export function Steps({ status }: { status: PostStatus }) {
   return (
     <ol
       aria-label="Where this post is"
-      className="grid grid-cols-2 gap-1.5 text-[13px] min-[640px]:grid-cols-4"
+      className="flex items-stretch gap-1.5 text-[13px] min-[640px]:gap-3"
     >
-      {STEPS.map((s) => {
+      {STEPS.map((s, i) => {
         const here = s.status === current;
         return (
           <li
             key={s.status}
             aria-current={here ? 'step' : undefined}
-            className={cn(
-              'rounded-[10px] bg-card px-3 py-2.5 text-muted-foreground',
-              here &&
-                'bg-info font-semibold text-info-foreground shadow-[inset_0_3px_0_var(--primary)]',
-              here && failed && 'bg-destructive-soft text-destructive shadow-none',
-            )}
+            className="flex items-stretch gap-1.5 min-[640px]:gap-3"
           >
-            {here && failed ? "Didn't go out" : s.label}
+            {i > 0 ? (
+              <span aria-hidden="true" className="py-2 text-muted-foreground">
+                →
+              </span>
+            ) : null}
+            <span
+              className={cn(
+                'whitespace-nowrap py-2 text-muted-foreground',
+                here && 'font-bold text-foreground shadow-[inset_0_3px_0_var(--primary)]',
+                here && failed && 'text-destructive',
+              )}
+            >
+              {here && failed ? "Didn't go out" : s.label}
+            </span>
           </li>
         );
       })}

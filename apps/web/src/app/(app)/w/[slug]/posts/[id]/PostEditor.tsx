@@ -134,6 +134,8 @@ export function PostEditor({
     },
   );
   const issues = [...new Set([...(post.ai?.issues ?? []), ...checks.issues])];
+  const sentHashtags = checks.hashtags.join(' ');
+  const typedHashtags = fields.hashtags.trim().replace(/\s+/g, ' ');
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -279,7 +281,7 @@ export function PostEditor({
       {error ? <FormError>{error}</FormError> : null}
       <StatusLine>{notice}</StatusLine>
 
-      <div className="flex flex-wrap items-start gap-6">
+      <div className="@container/editor flex flex-wrap items-start gap-6">
         <Preview
           platforms={post.platforms}
           brandName={brandName}
@@ -291,6 +293,26 @@ export function PostEditor({
           altText={fields.altText}
         />
         <Card className="min-w-0 flex-[1_1_380px] gap-4">
+          {post.ai?.summary ? (
+            <p className="text-[13px] text-muted-foreground">What the AI saw: {post.ai.summary}</p>
+          ) : null}
+          {post.platforms.includes('instagram') ? (
+            <Field
+              label="Instagram caption"
+              hint={`${fields.instagramCaption.length} of ${LIMITS.instagramCaption} characters`}
+            >
+              {(id) => (
+                <Textarea
+                  id={id}
+                  rows={6}
+                  maxLength={LIMITS.instagramCaption}
+                  disabled={locked}
+                  value={fields.instagramCaption}
+                  onChange={(e) => set('instagramCaption')(e.target.value)}
+                />
+              )}
+            </Field>
+          ) : null}
           {post.ai && post.ai.alternatives.length > 0 && !locked ? (
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-medium">
@@ -313,25 +335,11 @@ export function PostEditor({
               ))}
             </fieldset>
           ) : null}
-          {post.platforms.includes('instagram') ? (
-            <Field
-              label="Instagram caption"
-              hint={`${fields.instagramCaption.length} of ${LIMITS.instagramCaption} characters`}
-            >
-              {(id) => (
-                <Textarea
-                  id={id}
-                  rows={6}
-                  maxLength={LIMITS.instagramCaption}
-                  disabled={locked}
-                  value={fields.instagramCaption}
-                  onChange={(e) => set('instagramCaption')(e.target.value)}
-                />
-              )}
-            </Field>
-          ) : null}
           {post.platforms.includes('facebook') ? (
-            <Field label="Facebook caption">
+            <Field
+              label="Facebook caption"
+              hint={`${fields.facebookCaption.length} of ${LIMITS.facebookCaption} characters`}
+            >
               {(id) => (
                 <Textarea
                   id={id}
@@ -349,7 +357,7 @@ export function PostEditor({
               <Field
                 label={`Hashtags (Instagram allows ${LIMITS.hashtags})`}
                 hint={
-                  checks.hashtags.length > 0 ? `Will be sent: ${checks.hashtags.join(' ')}` : null
+                  sentHashtags !== typedHashtags ? `Will be sent: ${sentHashtags || 'none'}` : null
                 }
               >
                 {(id) => (
@@ -361,10 +369,14 @@ export function PostEditor({
                   />
                 )}
               </Field>
-              <Field label="Photo description (for screen readers)">
+              <Field
+                label="Photo description (for screen readers)"
+                hint={`${fields.altText.length} of ${LIMITS.altText} characters`}
+              >
                 {(id) => (
-                  <Input
+                  <Textarea
                     id={id}
+                    rows={3}
                     disabled={locked}
                     maxLength={LIMITS.altText}
                     value={fields.altText}
@@ -380,8 +392,35 @@ export function PostEditor({
               <p className="text-sm font-medium">Photos or video</p>
               <ul className="flex flex-col gap-1">
                 {post.media.map((m, i) => (
-                  <li key={m.id} className="flex items-center justify-between gap-2 text-sm">
-                    {m.kind === 'video' ? 'Video' : `Photo ${i + 1}`}
+                  <li key={m.id} className="flex items-center gap-2 text-sm">
+                    {m.kind === 'video' ? (
+                      <span
+                        aria-hidden="true"
+                        className="grid size-12 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          className="size-5"
+                        >
+                          <rect x="2" y="5" width="14" height="14" rx="2" />
+                          <path d="m16 10 6-4v12l-6-4" />
+                        </svg>
+                      </span>
+                    ) : (
+                      // biome-ignore lint/performance/noImgElement: a short-lived signed link, not a site asset
+                      <img
+                        src={m.url}
+                        alt=""
+                        className="size-12 shrink-0 rounded-md object-cover"
+                      />
+                    )}
+                    <span className="flex-1">
+                      {m.kind === 'video' ? 'Video' : `Photo ${i + 1}`}
+                    </span>
                     <Button
                       type="button"
                       variant="ghost"
@@ -408,9 +447,6 @@ export function PostEditor({
                   }}
                 />
               </label>
-              {post.ai?.summary ? (
-                <p className="text-[13px] text-muted-foreground">The AI saw: {post.ai.summary}</p>
-              ) : null}
             </div>
           )}
 
