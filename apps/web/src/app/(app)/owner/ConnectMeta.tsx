@@ -119,8 +119,8 @@ export function ConnectMeta({ initial }: { initial: ConnectionStatus }) {
       ) : (
         <Button
           type="button"
-          variant="ghost"
-          className="self-start px-0 font-medium text-link underline underline-offset-2 hover:bg-transparent hover:text-foreground"
+          variant="outline"
+          className="self-start"
           onClick={() => setEditing(true)}
           disabled={!hydrated}
         >
