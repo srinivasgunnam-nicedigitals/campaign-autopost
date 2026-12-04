@@ -21,7 +21,7 @@ async function logIn(page: Page, email: string, password: string) {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-test('switch brands, a brand you do not belong to is a 404, and the menu stacks on a phone', async ({
+test('switch brands, a brand you do not belong to is a 404, and a compact menu on a phone', async ({
   page,
 }) => {
   const user = await seed(2, 1);
@@ -87,27 +87,42 @@ test('switch brands, a brand you do not belong to is a 404, and the menu stacks 
   await page.getByRole('link', { name: 'Go to your home page' }).click();
   await expect(page).toHaveURL(new RegExp(`/w/${escapeRe(brandA.slug)}/home$`));
 
-  // At phone width the menu sits above the content, full width, and every link is 44px or taller.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/w/${brandA.slug}/settings`, { waitUntil: 'domcontentloaded' });
-  await expect(
-    page.getByRole('heading', { level: 1, name: `Settings · ${brandA.name}` }),
-  ).toBeVisible();
-  // The seeded user is a creator: Settings is read-only for them.
+  const h1 = page.getByRole('heading', { level: 1, name: `Settings · ${brandA.name}` });
+  await expect(h1).toBeInViewport();
   await expect(page.getByText('Only admins can change brand settings.')).toBeVisible();
-  const navBox = await menu.boundingBox();
-  const mainBox = await page.getByRole('main').boundingBox();
-  if (!navBox || !mainBox) throw new Error('menu or content not rendered');
-  expect(navBox.y + navBox.height).toBeLessThanOrEqual(mainBox.y + 1);
-  expect(navBox.width).toBeGreaterThan(380);
+  const h1Box = await h1.boundingBox();
+  expect(h1Box?.y ?? 999).toBeLessThan(200);
+  // The links are hidden until Menu is pressed.
+  await expect(menu.getByRole('link', { name: 'Calendar' })).toBeHidden();
+  const toggle = menu.getByRole('button', { name: 'Menu' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   const links = menu.getByRole('link');
   await expect(links).toHaveCount(6);
   for (const link of await links.all()) {
-    const box = await link.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
-
-  // Log out lives at the bottom of the menu.
+  await menu.getByRole('link', { name: 'Calendar' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(menu.getByRole('link', { name: 'Calendar' })).toBeHidden();
+  // A link closes the panel.
+  await toggle.click();
+  await menu.getByRole('link', { name: 'Calendar' }).click();
+  await expect(page).toHaveURL(new RegExp(`/w/${escapeRe(brandA.slug)}/calendar$`));
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  // Search is one tap away.
+  await menu.getByRole('button', { name: 'Search or jump to' }).click();
+  await expect(page.getByRole('dialog', { name: 'Search or jump to' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Nothing scrolls sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // Log out lives in the panel.
+  await toggle.click();
   await menu.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });

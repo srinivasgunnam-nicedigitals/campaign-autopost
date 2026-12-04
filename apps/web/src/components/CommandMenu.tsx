@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/
 import { Input } from '@/components/ui/input';
 import { MENU, OWNER_PATH, PEOPLE_PATH, workspacePath } from '@/lib/nav';
 import { useHydrated } from '@/lib/use-hydrated';
+import { cn } from '@/lib/utils';
 
 type Brand = Pick<WorkspaceSummary, 'name' | 'slug'>;
 
@@ -15,10 +16,12 @@ export function CommandMenu({
   current,
   brands,
   isOwner,
+  variant = 'full',
 }: {
   current: Brand | null;
   brands: Brand[];
   isOwner: boolean;
+  variant?: 'full' | 'icon';
 }) {
   const router = useRouter();
   const hydrated = useHydrated();
@@ -26,6 +29,7 @@ export function CommandMenu({
   const [query, setQuery] = useState('');
 
   useEffect(() => {
+    if (variant !== 'full') return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -34,7 +38,7 @@ export function CommandMenu({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [variant]);
 
   const places = [
     ...(current
@@ -79,7 +83,12 @@ export function CommandMenu({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         disabled={!hydrated}
-        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-border px-3 text-left text-sm text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label="Search or jump to"
+        className={cn(
+          'flex size-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-border text-left text-sm text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+          variant === 'full' &&
+            'min-[820px]:h-auto min-[820px]:min-h-11 min-[820px]:w-full min-[820px]:justify-start min-[820px]:px-3',
+        )}
       >
         <svg
           aria-hidden="true"
@@ -94,10 +103,14 @@ export function CommandMenu({
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" />
         </svg>
-        <span className="flex-1">Search or jump to…</span>
-        <kbd className="hidden rounded-md border border-border px-1.5 py-0.5 font-sans text-[11px] min-[820px]:inline">
-          Ctrl K
-        </kbd>
+        {variant === 'full' ? (
+          <>
+            <span className="hidden flex-1 min-[820px]:inline">Search or jump to…</span>
+            <kbd className="hidden rounded-md border border-border px-1.5 py-0.5 font-sans text-[11px] min-[820px]:inline">
+              Ctrl K
+            </kbd>
+          </>
+        ) : null}
       </DialogTrigger>
       <DialogContent aria-describedby={undefined} className="max-w-lg gap-3">
         <DialogTitle>Search or jump to</DialogTitle>
